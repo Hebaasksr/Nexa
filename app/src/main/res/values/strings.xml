@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dashboard Screen -->
+    <string name="dashboard_greeting_morning">Good morning 👋</string>
+    <string name="dashboard_greeting_afternoon">Good afternoon 👋</string>
+    <string name="dashboard_greeting_evening">Good evening 👋</string>
+    <string name="dashboard_search_placeholder">Search projects, tasks or files...</string>
+    <string name="dashboard_metric_active_projects">Active Projects</string>
+    <string name="dashboard_metric_my_tasks">My Tasks</string>
+    <string name="dashboard_metric_due_soon">Due Soon</string>
+    <string name="dashboard_my_projects">My Projects</string>
+    <string name="dashboard_view_all">View all ›</string>
+    <string name="dashboard_due_none">Nothing due today — tap to see your tasks</string>
+    <string name="dashboard_due_one">1 task due today — tap to review</string>
+    <string name="dashboard_due_many">%1$d tasks due today — tap to review</string>
+    <string name="dashboard_empty_search_title">No matching projects</string>
+    <string name="dashboard_empty_projects_title">No active projects yet</string>
+    <string name="dashboard_empty_search_desc">Try a different keyword or clear the search filter.</string>
+    <string name="dashboard_empty_projects_desc">Tap New to create your first project.</string>
+    <string name="dashboard_clear_search">Clear search</string>
+    <string name="dashboard_browse_projects">Browse projects</string>
+    <string name="dashboard_progress_percent">%1$d%%</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_new">New</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_more">More</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_nexa_logo">NEXA Logo</string>
+    <string name="cd_notifications">Notifications</string>
+    <string name="cd_messages">Messages</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_grid_view">Grid View</string>
+    <string name="cd_review_tasks">Review Tasks</string>
+    <string name="cd_empty_projects">No projects</string>
+    <string name="cd_error_icon">Error</string>
+    <string name="cd_profile_avatar">Profile Avatar</string>
+</resources>

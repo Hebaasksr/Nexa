@@ -72,4 +72,32 @@
     <string name="cd_previous_month">Previous Month</string>
     <string name="cd_next_month">Next Month</string>
     <string name="cd_empty_calendar">No scheduled tasks</string>
+
+    <!-- Search Screen -->
+    <string name="search_title">Search</string>
+    <string name="search_subtitle">Search across your Product workspace</string>
+    <string name="search_cancel">Cancel</string>
+    <string name="search_global_label">Global search</string>
+    <string name="search_placeholder">Search projects, tasks, or files…</string>
+    <string name="search_category_all">All</string>
+    <string name="search_category_projects">Projects</string>
+    <string name="search_category_tasks">Tasks</string>
+    <string name="search_category_files">Files</string>
+    <string name="search_results_one">1 result for “%1$s”</string>
+    <string name="search_results_many">%1$d results for “%2$s”</string>
+    <string name="search_section_tasks">Tasks · %1$d</string>
+    <string name="search_section_files">Files · %1$d</string>
+    <string name="search_section_projects">Projects · %1$d</string>
+    <string name="search_view_task_details">View task details ›</string>
+    <string name="search_view_project_details">Open project ›</string>
+    <string name="search_file_tap_open">Tap to open file</string>
+    <string name="search_file_no_link">No download link yet</string>
+    <string name="search_due_prefix">Due %1$s</string>
+    <string name="search_empty_prompt_title">Start typing to search</string>
+    <string name="search_empty_prompt_desc">Find tasks, projects, and files across your workspace.</string>
+    <string name="search_no_results_title">No matching results</string>
+    <string name="search_no_results_desc">No matches found for “%1$s”. Try another keyword or category.</string>
+    <string name="search_projects_empty">No project names match “%1$s”. Try a project name or choose another category.</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_empty_search">No search results</string>
 </resources>

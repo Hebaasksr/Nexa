@@ -38,4 +38,17 @@
     <string name="cd_empty_projects">No projects</string>
     <string name="cd_error_icon">Error</string>
     <string name="cd_profile_avatar">Profile Avatar</string>
+
+    <!-- Notifications Screen -->
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_settings">Settings</string>
+    <string name="notifications_unread_summary">%1$d unread · %2$s</string>
+    <string name="notifications_today">Today</string>
+    <string name="notifications_earlier">Earlier</string>
+    <string name="notifications_mark_all_read">Mark all as read</string>
+    <string name="notifications_badge_new">New</string>
+    <string name="notifications_empty_title">You\'re all caught up</string>
+    <string name="notifications_empty_desc">New task assignments, mentions, and deadline alerts will appear here.</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_empty_notifications">No notifications</string>
 </resources>

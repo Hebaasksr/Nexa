@@ -51,4 +51,25 @@
     <string name="notifications_empty_desc">New task assignments, mentions, and deadline alerts will appear here.</string>
     <string name="cd_back">Back</string>
     <string name="cd_empty_notifications">No notifications</string>
+
+    <!-- Calendar Screen -->
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_mode_month">Month</string>
+    <string name="calendar_mode_week">Week</string>
+    <string name="calendar_mode_day">Day</string>
+    <string name="calendar_today_prefix">Today, %1$s</string>
+    <string name="calendar_events_none">No tasks</string>
+    <string name="calendar_events_one">1 task</string>
+    <string name="calendar_events_many">%1$d tasks</string>
+    <string name="calendar_due_tomorrow_none">No tasks due tomorrow — tap to review all tasks</string>
+    <string name="calendar_due_tomorrow_one">1 task due tomorrow — %1$s</string>
+    <string name="calendar_due_tomorrow_many">%1$d tasks due tomorrow — tap to review</string>
+    <string name="calendar_empty_title">No tasks scheduled</string>
+    <string name="calendar_empty_desc">Tap New to schedule a task for this date.</string>
+    <string name="calendar_status_done">Done</string>
+    <string name="calendar_status_open">Open</string>
+    <string name="calendar_general_project">General</string>
+    <string name="cd_previous_month">Previous Month</string>
+    <string name="cd_next_month">Next Month</string>
+    <string name="cd_empty_calendar">No scheduled tasks</string>
 </resources>

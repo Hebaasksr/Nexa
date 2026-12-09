@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// NEXA — Cloud Storage Security Rules (Milestone 3-A: projects/{projectId}/files/{fileId}).
+// Deploy: Firebase console → Storage → Rules → paste this file → Publish.
+// The console asks once for permission to let Storage rules read Firestore; allow it.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isMember(projectId) {
+      return request.auth != null && firestore.exists(
+        /databases/(default)/documents/projectMembers/$(projectId + '_' + request.auth.uid));
+    }
+
+    match /projects/{projectId}/files/{fileId} {
+      allow read: if isMember(projectId);
+      // Uploads up to 25 MB.
+      allow create: if isMember(projectId) && request.resource.size < 25 * 1024 * 1024;
+      allow delete: if isMember(projectId);
+    }
+  }
+}

@@ -19,8 +19,8 @@ fun NavController.navigateToTaskList() = navigateToTopLevel(AppRoutes.TASKS)
 fun NavController.navigateToCalendar() = navigateToTopLevel(AppRoutes.CALENDAR)
 fun NavController.navigateToMore() = navigateToTopLevel(AppRoutes.MORE)
 
-fun NavController.navigateToNewTask() = navigate(AppRoutes.TASK_NEW)
-fun NavController.navigateToNewTask(builder: NavOptionsBuilder.() -> Unit) = navigate(AppRoutes.TASK_NEW, builder)
+fun NavController.navigateToNewTask(projectName: String? = null) = navigate(AppRoutes.newTask(projectName))
+fun NavController.navigateToNewTask(builder: NavOptionsBuilder.() -> Unit) = navigate(AppRoutes.newTask(), builder)
 fun NavController.navigateToTaskDetails(taskId: String) = navigate(AppRoutes.taskDetails(taskId))
 fun NavController.navigateToEditTask(taskId: String) = navigate(AppRoutes.editTask(taskId))
 
@@ -35,12 +35,21 @@ fun NavController.navigateToProjectDetails(
     builder: NavOptionsBuilder.() -> Unit,
 ) = navigate(AppRoutes.projectDetails(projectId), builder)
 fun NavController.navigateToEditProject(projectId: String) = navigate(AppRoutes.editProject(projectId))
+fun NavController.navigateToProjectTasks(projectId: String) = navigate(AppRoutes.projectTasks(projectId))
+fun NavController.navigateToProjectFiles(projectId: String) = navigate(AppRoutes.projectFiles(projectId))
 fun NavController.navigateToFiles() = navigate(AppRoutes.FILES)
 fun NavController.navigateToProfileSettings() = navigate(AppRoutes.PROFILE_SETTINGS)
-fun NavController.navigateToLogin() = navigate(AppRoutes.LOGIN)
-fun NavController.navigateToSignUp() = navigate(AppRoutes.SIGNUP)
-fun NavController.navigateToResetPassword() = navigate(AppRoutes.RESET_PASSWORD)
 fun NavController.navigateToTeam() = navigate(AppRoutes.TEAM)
 fun NavController.navigateToInviteMember() = navigate(AppRoutes.INVITE_MEMBER)
 fun NavController.navigateToChats() = navigate(AppRoutes.CHATS)
 fun NavController.navigateToProjectChat(projectId: String) = navigate(AppRoutes.projectChat(projectId))
+
+fun NavController.openHomeAfterSignIn() = navigate(AppRoutes.HOME) {
+    popUpTo(graph.id) { inclusive = true }
+    launchSingleTop = true
+}
+
+fun NavController.openSignIn() = navigate(AppRoutes.LOGIN) {
+    popUpTo(graph.id) { inclusive = true }
+    launchSingleTop = true
+}

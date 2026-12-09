@@ -31,9 +31,10 @@ internal fun AddEditTaskScreen(
     onBack: () -> Unit,
     onTabSelected: (Int) -> Unit,
     onNew: () -> Unit,
+    initialProject: String = "",
 ) {
     var project by rememberSaveable(task?.id) {
-        mutableStateOf(task?.project.orEmpty())
+        mutableStateOf(task?.project ?: initialProject)
     }
     var title by rememberSaveable(task?.id) {
         mutableStateOf(task?.title.orEmpty())
@@ -177,9 +178,16 @@ internal fun AddEditTaskScreen(
                 )
             }
 
+            if (projects.isEmpty()) {
+                Text(
+                    "Create or join a project first — every task belongs to a project.",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
             if (saveFailed) {
                 Text(
-                    "This task could not be saved.",
+                    "This task could not be saved. Check the project and due date.",
                     color = MaterialTheme.colorScheme.error,
                 )
             }

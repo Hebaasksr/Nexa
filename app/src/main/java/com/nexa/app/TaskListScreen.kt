@@ -68,6 +68,7 @@ internal fun MyTasksScreen(
     onNotifications: () -> Unit = {},
     onMessages: () -> Unit = {},
     onBack: (() -> Unit)? = null,
+    title: String = "My Tasks",
 ) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var sort by rememberSaveable { mutableStateOf(false) }
@@ -89,7 +90,7 @@ internal fun MyTasksScreen(
     }
 
     TaskPage(
-        title = "My Tasks",
+        title = title,
         subtitle = "${tasks.size} tasks · $inProgress in progress · $dueToday due today",
         onTabSelected = onTabSelected,
         onNew = onNew,
@@ -204,7 +205,10 @@ internal fun MyTasksScreen(
 
             if (visible.isEmpty()) {
                 item {
-                    Text("No tasks in this list", color = Muted)
+                    Text(
+                        if (tasks.isEmpty()) "No tasks yet. Tap “Add task” to create one." else "No tasks in this list",
+                        color = Muted,
+                    )
                 }
             }
 

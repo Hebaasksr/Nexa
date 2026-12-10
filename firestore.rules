@@ -1,0 +1,137 @@
+rules_version = '2';
+
+// NEXA — Cloud Firestore Security Rules (Milestone 3-A, section 6).
+// Deploy: Firebase console → Firestore Database → Rules → paste this file → Publish.
+//
+// Notes beyond the M3A table:
+// - Project members can also read invitations of their project (needed by the Team screen).
+// - A signed-in user may look up ONE project by join code (query limited to 1 result).
+// - Writes that happen in a batch (create project + owner membership, sample data) use
+//   getAfter()/existsAfter() so the rule sees the documents written in the same batch.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function myEmail() { return request.auth.token.email; }
+
+    function memberPath(projectId) {
+      return /databases/$(database)/documents/projectMembers/$(projectId + '_' + request.auth.uid);
+    }
+    function projectPath(projectId) {
+      return /databases/$(database)/documents/projects/$(projectId);
+    }
+
+    // Membership as it is now (reads) and as it will be after this write (creates in a batch).
+    function isMember(projectId) { return signedIn() && exists(memberPath(projectId)); }
+    function isMemberAfter(projectId) { return signedIn() && existsAfter(memberPath(projectId)); }
+    function canEditAfter(projectId) {
+      return isMemberAfter(projectId) && getAfter(memberPath(projectId)).data.role != 'VIEWER';
+    }
+    function isOwner(projectId) { return signedIn() && get(projectPath(projectId)).data.ownerId == uid(); }
+    function isOwnerOrAdmin(projectId) {
+      return isOwner(projectId) || (isMember(projectId) && get(memberPath(projectId)).data.role == 'ADMIN');
+    }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // users/{userId} — read: signed-in users; write: only the user.
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && uid() == userId;
+    }
+
+    // projects/{projectId} — read: members; create: any signed-in user as owner; update/delete: owner.
+    match /projects/{projectId} {
+      allow get: if isMember(projectId);
+      allow list: if signedIn() && request.query.limit <= 1;  // join by code
+      allow create: if signedIn() && request.resource.data.ownerId == uid()
+        && request.resource.data.projectId == projectId;
+      allow update: if isOwnerOrAdmin(projectId) && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isOwner(projectId);
+    }
+
+    // projectMembers/{projectId_userId} — read: members of the project (and your own memberships);
+    // write: the owner, or the user joining by code or invitation.
+    match /projectMembers/{membershipId} {
+      function invitedAs(data) {
+        let invitation = getAfter(/databases/$(database)/documents/invitations/$(data.invitationId)).data;
+        return invitation.email == myEmail() && invitation.projectId == data.projectId
+          && invitation.role == data.role && invitation.status == 'ACCEPTED';
+      }
+
+      allow read: if signedIn() && (resource.data.userId == uid() || isMember(resource.data.projectId));
+      allow create: if signedIn()
+        && membershipId == request.resource.data.projectId + '_' + request.resource.data.userId
+        && (
+          // Owner membership written together with a new project
+          (request.resource.data.userId == uid() && request.resource.data.role == 'OWNER'
+            && getAfter(projectPath(request.resource.data.projectId)).data.ownerId == uid())
+          // Joining by code
+          || (request.resource.data.userId == uid() && request.resource.data.role == 'MEMBER')
+          // Accepting an invitation (role must match the invitation)
+          || (request.resource.data.userId == uid() && 'invitationId' in request.resource.data
+            && invitedAs(request.resource.data))
+          // The owner adds someone
+          || (isOwner(request.resource.data.projectId) && request.resource.data.role != 'OWNER')
+        );
+      allow update: if isOwner(resource.data.projectId) && onlyChanges(['role']);
+      allow delete: if signedIn() && (resource.data.userId == uid() || isOwner(resource.data.projectId));
+    }
+
+    // invitations/{invitationId} — read: sender, project owner, the invited email (and members);
+    // create: members; update status: the invited user.
+    match /invitations/{invitationId} {
+      allow read: if signedIn() && (
+        resource.data.email == myEmail()
+        || resource.data.invitedById == uid()
+        || isMember(resource.data.projectId));
+      allow create: if canEditAfter(request.resource.data.projectId)
+        && request.resource.data.invitedById == uid()
+        && request.resource.data.status == 'PENDING';
+      allow update: if signedIn() && (
+        (resource.data.email == myEmail() && onlyChanges(['status'])
+          && request.resource.data.status in ['ACCEPTED', 'DECLINED'])
+        || isOwner(resource.data.projectId));
+      allow delete: if signedIn() && (resource.data.invitedById == uid() || isOwner(resource.data.projectId));
+    }
+
+    // tasks/{taskId} — read/write: members of the task's project (viewers read only).
+    match /tasks/{taskId} {
+      allow read: if isMember(resource.data.projectId);
+      allow create: if canEditAfter(request.resource.data.projectId);
+      allow update: if canEditAfter(resource.data.projectId) && canEditAfter(request.resource.data.projectId);
+      allow delete: if canEditAfter(resource.data.projectId);
+    }
+
+    // taskComments/{commentId} — read: members; create: members (authorId == uid);
+    // delete: author, or anyone when the task itself is deleted in the same batch (CASCADE).
+    match /taskComments/{commentId} {
+      allow read: if isMember(resource.data.projectId);
+      allow create: if isMemberAfter(request.resource.data.projectId) && request.resource.data.authorId == uid();
+      allow delete: if signedIn() && (resource.data.authorId == uid()
+        || !existsAfter(/databases/$(database)/documents/tasks/$(resource.data.taskId)));
+    }
+
+    // projectFiles/{fileId} — read/upload: members; delete: uploader or owner.
+    match /projectFiles/{fileId} {
+      allow read: if isMember(resource.data.projectId);
+      allow create: if canEditAfter(request.resource.data.projectId) && request.resource.data.uploadedById == uid();
+      allow delete: if signedIn() && (resource.data.uploadedById == uid() || isOwner(resource.data.projectId));
+    }
+
+    // chatMessages/{messageId} — read: members; create: members (senderId == uid); no edits.
+    match /chatMessages/{messageId} {
+      allow read: if isMember(resource.data.projectId);
+      allow create: if canEditAfter(request.resource.data.projectId) && request.resource.data.senderId == uid();
+    }
+
+    // notifications/{notificationId} — read / update isRead: only the user.
+    // Members create notifications for teammates (assignments, comments, mentions).
+    match /notifications/{notificationId} {
+      allow read, delete: if signedIn() && resource.data.userId == uid();
+      allow update: if signedIn() && resource.data.userId == uid() && onlyChanges(['isRead']);
+      allow create: if isMemberAfter(request.resource.data.projectId) && request.resource.data.isRead == false;
+    }
+  }
+}

@@ -42,8 +42,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -389,43 +387,37 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        OutlinedTextField(
-                            value = uiState.searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.dashboard_search_placeholder),
-                                    color = PlaceholderGray,
-                                    fontSize = 14.sp
-                                )
-                            },
-                            leadingIcon = {
-                                val iconModifier = if (onOpenSearch != null) {
-                                    Modifier
-                                        .size(20.dp)
-                                        .clickable(onClick = onOpenSearch)
-                                } else {
-                                    Modifier.size(20.dp)
-                                }
+                        Surface(
+                            onClick = { onOpenSearch?.invoke() },
+                            enabled = onOpenSearch != null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = RoundedCornerShape(28.dp),
+                            color = Color.White,
+                            shadowElevation = 2.dp
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
-                                    contentDescription = stringResource(R.string.cd_search),
+                                    contentDescription = stringResource(id = R.string.cd_search),
                                     tint = PlaceholderGray,
-                                    modifier = iconModifier
+                                    modifier = Modifier.size(20.dp)
                                 )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(24.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White,
-                                focusedBorderColor = SoftBorder,
-                                unfocusedBorderColor = Color(0xFFF0F2F8),
-                                focusedTextColor = Color.Black,
-                                unfocusedTextColor = Color.Black
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = stringResource(id = R.string.dashboard_search_placeholder),
+                                    color = PlaceholderGray,
+                                    fontSize = 14.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.width(12.dp))
 

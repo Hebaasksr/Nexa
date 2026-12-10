@@ -1,4 +1,5 @@
 package com.nexa.app
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -30,12 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,119 +41,60 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val DarkSurface = Color(0xFF191C3B)
-private val LightBodyBg = Color(0xFFF7F8FC)
-private val SlateDark = Color(0xFF0F172A)
-private val SlateBody = Color(0xFF334155)
-private val SlateMuted = Color(0xFF64748B)
-private val SoftPurpleBg = Color(0xFFF1EBFF)
-
-enum class NotificationIconType {
-    TASK_ASSIGNED,
-    MENTION,
-    DEADLINE,
-    FILE_UPDATED
-}
-
-data class NotificationItem(
-    val id: String,
-    val title: String,
-    val bodyText: String,
-    val metadataText: String,
-    val iconType: NotificationIconType,
-    val isNew: Boolean = false
-)
-
+/**
+ * UI state for the Notifications screen.
+ */
 data class NotificationsUiState(
-    val unreadCount: Int = 3,
+    val unreadCount: Int = 0,
     val workspaceName: String = "Product workspace",
-    val todayNotifications: List<NotificationItem> = listOf(
-        NotificationItem(
-            id = "1",
-            title = "Task assigned",
-            bodyText = "Marwah assigned Develop login functionality to Farah.",
-            metadataText = "Website Development · 8:30 AM ›",
-            iconType = NotificationIconType.TASK_ASSIGNED,
-            isNew = true
-        ),
-        NotificationItem(
-            id = "2",
-            title = "Sara mentioned you",
-            bodyText = "“@Munirah, can we review accessibility before prototype handoff?”",
-            metadataText = "Mobile App Redesign · 9:35 AM ›",
-            iconType = NotificationIconType.MENTION,
-            isNew = true
-        ),
-        NotificationItem(
-            id = "3",
-            title = "Deadline today",
-            bodyText = "Develop login functionality is due Sep 17. Status: In Progress.",
-            metadataText = "Website Development · 8:00 AM ›",
-            iconType = NotificationIconType.DEADLINE,
-            isNew = true
-        )
-    ),
-    val earlierNotifications: List<NotificationItem> = listOf(
-        NotificationItem(
-            id = "4",
-            title = "File updated",
-            bodyText = "Heba updated Design Assets: 12 files, 245 MB.",
-            metadataText = "Mobile App Redesign · Sep 14 ›",
-            iconType = NotificationIconType.FILE_UPDATED,
-            isNew = false
-        )
-    ),
-    val selectedTab: Int = 4
+    val todayNotifications: List<NotificationItem> = emptyList(),
+    val earlierNotifications: List<NotificationItem> = emptyList(),
+    val selectedTab: Int = 4,
 )
 
+/**
+ * Notifications screen. The list comes from the workspace data (tasks, chat, invitations);
+ * read state is kept by the view model so it survives navigation and restarts.
+ */
 @Composable
 fun NotificationsScreen(
+    notifications: List<NotificationItem>,
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
-    onNotificationClick: (String) -> Unit = {},
+    onMarkAllAsRead: () -> Unit = {},
+    onNotificationClick: (NotificationItem) -> Unit = {},
     onTabSelected: (Int) -> Unit = {},
-    onCreateTaskClick: () -> Unit = {}
+    onCreateTaskClick: () -> Unit = {},
 ) {
-    val initialState = remember { NotificationsUiState() }
-    var todayNotifications by remember { mutableStateOf(initialState.todayNotifications) }
-    var earlierNotifications by remember { mutableStateOf(initialState.earlierNotifications) }
-    var currentTab by rememberSaveable { mutableIntStateOf(4) }
-
-    val unreadCount = todayNotifications.count { it.isNew } + earlierNotifications.count { it.isNew }
-
     val uiState = NotificationsUiState(
-        unreadCount = unreadCount,
-        todayNotifications = todayNotifications,
-        earlierNotifications = earlierNotifications,
-        selectedTab = currentTab
+        unreadCount = notifications.count { it.isNew },
+        todayNotifications = notifications.filter { it.isToday },
+        earlierNotifications = notifications.filterNot { it.isToday },
     )
 
     NotificationsContent(
         uiState = uiState,
         onBackClick = onBackClick,
         onSettingsClick = onSettingsClick,
-        onMarkAllAsReadClick = {
-            todayNotifications = todayNotifications.map { it.copy(isNew = false) }
-            earlierNotifications = earlierNotifications.map { it.copy(isNew = false) }
-        },
+        onMarkAllAsReadClick = onMarkAllAsRead,
         onNotificationClick = onNotificationClick,
-        onTabSelected = {
-            currentTab = it
-            onTabSelected(it)
-        },
+        onTabSelected = onTabSelected,
         onCreateTaskClick = onCreateTaskClick,
-        modifier = modifier
+        modifier = modifier,
     )
 }
 
+/**
+ * Stateless Composable UI for Notifications Screen.
+ */
 @Composable
 fun NotificationsContent(
     uiState: NotificationsUiState,
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onMarkAllAsReadClick: () -> Unit,
-    onNotificationClick: (String) -> Unit,
+    onNotificationClick: (NotificationItem) -> Unit,
     onTabSelected: (Int) -> Unit,
     onCreateTaskClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -178,15 +115,67 @@ fun NotificationsContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            NotificationsHeader(
-                unreadCount = uiState.unreadCount,
-                workspaceName = uiState.workspaceName,
-                onBackClick = onBackClick,
-                onSettingsClick = onSettingsClick
-            )
+            // Dark Header Section
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(DarkBackground)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                // Top Navigation Row (Back Button & Settings Button)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onBackClick,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .background(Color(0xFF191C3B), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ChevronLeft,
+                            contentDescription = "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
 
+                    TextButton(onClick = onSettingsClick) {
+                        Text(
+                            text = "Settings",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Title & Subtitle Section
+                Text(
+                    text = "Notifications",
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = "${uiState.unreadCount} unread · ${uiState.workspaceName}",
+                    color = TextMuted,
+                    fontSize = 14.sp
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // White Main Body Container (Scrollable)
             Surface(
-                color = LightBodyBg,
+                color = Color(0xFFF7F8FC),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -196,6 +185,7 @@ fun NotificationsContent(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 24.dp)
                 ) {
+                    // Today Header Row & "Mark all as read"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -203,12 +193,12 @@ fun NotificationsContent(
                     ) {
                         Text(
                             text = "Today",
-                            color = SlateDark,
+                            color = Color(0xFF0F172A),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
 
-                        TextButton(onClick = onMarkAllAsReadClick) {
+                        TextButton(onClick = onMarkAllAsReadClick, enabled = uiState.unreadCount > 0) {
                             Text(
                                 text = "Mark all as read",
                                 color = PrimaryPurple,
@@ -220,29 +210,47 @@ fun NotificationsContent(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    // Today Notification Cards List
+                    if (uiState.todayNotifications.isEmpty()) {
+                        Text(
+                            text = "You're all caught up. Deadlines and assignments will show up here.",
+                            color = Color(0xFF64748B),
+                            fontSize = 14.sp,
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                     uiState.todayNotifications.forEach { item ->
                         NotificationCard(
                             item = item,
-                            onClick = { onNotificationClick(item.id) }
+                            onClick = { onNotificationClick(item) }
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    // Earlier Section Header
                     Text(
                         text = "Earlier",
-                        color = SlateDark,
+                        color = Color(0xFF0F172A),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    // Earlier Notification Cards List
+                    if (uiState.earlierNotifications.isEmpty()) {
+                        Text(
+                            text = "No earlier notifications.",
+                            color = Color(0xFF64748B),
+                            fontSize = 14.sp,
+                        )
+                    }
                     uiState.earlierNotifications.forEach { item ->
                         NotificationCard(
                             item = item,
-                            onClick = { onNotificationClick(item.id) }
+                            onClick = { onNotificationClick(item) }
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                     }
@@ -254,80 +262,21 @@ fun NotificationsContent(
     }
 }
 
-@Composable
-private fun NotificationsHeader(
-    unreadCount: Int,
-    workspaceName: String,
-    onBackClick: () -> Unit,
-    onSettingsClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(DarkBackground)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBackClick,
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(DarkSurface, CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ChevronLeft,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            TextButton(onClick = onSettingsClick) {
-                Text(
-                    text = "Settings",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = "Notifications",
-            color = Color.White,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = "$unreadCount unread · $workspaceName",
-            color = TextMuted,
-            fontSize = 14.sp
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-    }
-}
-
+/**
+ * Notification Item Card Component.
+ */
 @Composable
 fun NotificationCard(
     item: NotificationItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val icon: ImageVector = when (item.iconType) {
-        NotificationIconType.TASK_ASSIGNED -> Icons.Default.CheckCircleOutline
-        NotificationIconType.MENTION -> Icons.Default.AlternateEmail
-        NotificationIconType.DEADLINE -> Icons.Default.AccessTime
-        NotificationIconType.FILE_UPDATED -> Icons.AutoMirrored.Filled.InsertDriveFile
+    val (icon: ImageVector, iconColor: Color) = when (item.iconType) {
+        NotificationIconType.TASK_ASSIGNED -> Icons.Default.CheckCircleOutline to PrimaryPurple
+        NotificationIconType.MENTION -> Icons.Default.AlternateEmail to PrimaryPurple
+        NotificationIconType.DEADLINE -> Icons.Default.AccessTime to PrimaryPurple
+        NotificationIconType.FILE_UPDATED -> Icons.AutoMirrored.Filled.InsertDriveFile to PrimaryPurple
+        NotificationIconType.INVITATION -> Icons.Default.PersonAdd to AccentCyan
     }
 
     Card(
@@ -342,6 +291,7 @@ fun NotificationCard(
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
+            // Header Row: Icon, Title & "New" Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -354,7 +304,7 @@ fun NotificationCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = PrimaryPurple,
+                        tint = iconColor,
                         modifier = Modifier.size(22.dp)
                     )
 
@@ -362,16 +312,17 @@ fun NotificationCard(
 
                     Text(
                         text = item.title,
-                        color = SlateDark,
+                        color = Color(0xFF0F172A),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
+                // "New" Badge Pill
                 if (item.isNew) {
                     Box(
                         modifier = Modifier
-                            .background(SoftPurpleBg, RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF1EBFF), RoundedCornerShape(12.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -386,18 +337,20 @@ fun NotificationCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Body Description Text
             Text(
                 text = item.bodyText,
-                color = SlateBody,
+                color = Color(0xFF334155),
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            // Metadata Footer Link (Project & Time)
             Text(
                 text = item.metadataText,
-                color = SlateMuted,
+                color = Color(0xFF64748B),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -409,6 +362,11 @@ fun NotificationCard(
 @Composable
 fun NotificationsScreenPreview() {
     Project_M3Theme {
-        NotificationsScreen()
+        NotificationsScreen(
+            notifications = listOf(
+                NotificationItem("1", "Deadline today", "Develop login functionality is due today.", "Website Development · Today ›", NotificationIconType.DEADLINE, isNew = true),
+                NotificationItem("2", "Munirah mentioned you", "@Heba can we review accessibility?", "Mobile App Redesign · 9:35 AM ›", NotificationIconType.MENTION, isToday = false),
+            ),
+        )
     }
 }

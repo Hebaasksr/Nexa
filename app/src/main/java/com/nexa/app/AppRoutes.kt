@@ -6,7 +6,9 @@ import android.net.Uri
 object AppRoutes {
     const val HOME = "home"
     const val TASKS = "tasks"
-    const val TASK_NEW = "task_new"
+    const val TASK_NEW = "task_new?project={project}"
+    const val PROJECT_TASKS = "project_tasks/{projectId}"
+    const val PROJECT_FILES = "project_files/{projectId}"
     const val TASK_EDIT = "task_edit/{taskId}"
     const val TASK_DETAILS = "task/{taskId}"
     const val CALENDAR = "calendar"
@@ -29,7 +31,12 @@ object AppRoutes {
 
     const val TASK_ID_ARGUMENT = "taskId"
     const val PROJECT_ID_ARGUMENT = "projectId"
+    const val PROJECT_NAME_ARGUMENT = "project"
 
+    fun newTask(projectName: String? = null): String =
+        if (projectName.isNullOrBlank()) "task_new" else "task_new?project=${Uri.encode(projectName)}"
+    fun projectTasks(projectId: String): String = "project_tasks/${Uri.encode(projectId)}"
+    fun projectFiles(projectId: String): String = "project_files/${Uri.encode(projectId)}"
     fun taskDetails(taskId: String): String = "task/${Uri.encode(taskId)}"
     fun editTask(taskId: String): String = "task_edit/${Uri.encode(taskId)}"
     fun projectDetails(projectId: String): String = "project_detail/${Uri.encode(projectId)}"

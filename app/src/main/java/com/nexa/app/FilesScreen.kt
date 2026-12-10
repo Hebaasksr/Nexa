@@ -1,5 +1,8 @@
 package com.nexa.app
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -9,9 +12,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,36 +24,72 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private data class NFile(
-    val name: String,
-    val meta: String,
-    val type: String,
-)
-
+/**
+ * Files screen. Lists workspace files (or one project's files), lets the user
+ * add files from the device, open them and remove them.
+ */
 @Composable
 fun FilesScreen(
+    files: List<ProjectFile>,
     onBack: () -> Unit,
     onTabSelected: (Int) -> Unit,
     onNew: () -> Unit,
+    projects: List<ProjectChannel> = emptyList(),
+    /** When set, only this project's files are shown and uploads go to it. */
+    projectId: String = "",
+    onUpload: (uri: Uri, projectId: String, onResult: (String?) -> Unit) -> Unit = { _, _, _ -> },
+    onOpen: (ProjectFile) -> Unit = {},
+    onDelete: (ProjectFile) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("All") }
+    var newestFirst by rememberSaveable { mutableStateOf(true) }
+    var pendingDelete by remember { mutableStateOf<ProjectFile?>(null) }
+    var uploadTarget by rememberSaveable { mutableStateOf(projectId) }
+    var choosingProject by rememberSaveable { mutableStateOf(false) }
+    var uploading by remember { mutableStateOf(false) }
+    var uploadMessage by remember { mutableStateOf("") }
 
-    val folders = listOf(
-        NFile("Design Assets", "12 files · 245 MB", "Design · Figma"),
-        NFile("Documentation", "8 files · 120 MB", "Docs · Word"),
-        NFile("Presentations", "5 files · 98 MB", "Slides · PPT"),
-    )
+    val projectName = projects.firstOrNull { it.id == projectId }?.name.orEmpty()
+    val uploadable = projects.filter { !it.archived && it.myRole != "VIEWER" }
 
-    val recent = listOf(
-        NFile("Project_Proposal.pdf", "2.4 MB · Aug 20, 2026 · Heba A.", "PDF"),
-        NFile("UI_Mockups.fig", "4.8 MB · Aug 22, 2026 · Heba A.", "FIG"),
-        NFile("Meeting Notes.docx", "1.2 MB · Aug 25, 2026 · Haneen A.", "DOC"),
-    )
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && uploadTarget.isNotBlank()) {
+            uploading = true
+            uploadMessage = ""
+            onUpload(uri, uploadTarget) { error ->
+                uploading = false
+                uploadMessage = error ?: "File uploaded"
+            }
+        }
+    }
+
+    fun startUpload() {
+        when {
+            projectId.isNotBlank() -> {
+                uploadTarget = projectId
+                picker.launch(arrayOf("*/*"))
+            }
+            uploadable.size == 1 -> {
+                uploadTarget = uploadable.first().id
+                picker.launch(arrayOf("*/*"))
+            }
+            uploadable.isEmpty() -> uploadMessage = "Join or create a project before adding files."
+            else -> choosingProject = true
+        }
+    }
+
+    val scoped = if (projectId.isBlank()) files else files.filter { it.projectId == projectId }
+    val groups = FileType.entries.map { type -> type to scoped.filter { it.type == type } }.filter { it.second.isNotEmpty() }
+    val visible = scoped
+        .filter { filter == "All" || it.type.title == filter }
+        .filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+        .let { list -> if (newestFirst) list.sortedByDescending { it.addedOn } else list.sortedBy { it.name.lowercase() } }
 
     Column(
         modifier = Modifier
@@ -101,19 +142,34 @@ fun FilesScreen(
                             .background(Color(0xFF00D5E8))
                     )
                 }
+
+                IconButton(
+                    onClick = { startUpload() },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(42.dp)
+                        .background(Color(0xFF191C3B), CircleShape),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CloudUpload,
+                        contentDescription = "Add a file",
+                        tint = Color.White,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "Project Files",
+                text = if (projectName.isBlank()) "Files" else "Project Files",
                 color = Color.White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
             )
 
             Text(
-                text = "Mobile App Redesign · 25 files · 468 MB",
+                text = "${projectName.ifBlank { "All projects" }} · ${scoped.size} ${if (scoped.size == 1) "file" else "files"} · " +
+                    formatFileSize(scoped.sumOf { it.sizeBytes }),
                 color = TextMuted,
                 fontSize = 14.sp,
             )
@@ -136,19 +192,15 @@ fun FilesScreen(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search files and folders…") },
+                    placeholder = { Text("Search files…") },
                     leadingIcon = {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            tint = Muted,
-                        )
+                        Icon(Icons.Default.Search, contentDescription = null, tint = Muted)
                     },
                     trailingIcon = {
-                        IconButton(onClick = {}) {
+                        IconButton(onClick = { newestFirst = !newestFirst }) {
                             Icon(
-                                Icons.Default.Sort,
-                                contentDescription = "Sort",
+                                Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = if (newestFirst) "Sort by name" else "Sort by newest",
                                 tint = Purple,
                             )
                         }
@@ -168,14 +220,13 @@ fun FilesScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf("All", "Documents", "Images", "Videos", "Others")
-                        .forEach { option ->
-                            FilterChip(
-                                selected = filter == option,
-                                onClick = { filter = option },
-                                label = { Text(option) },
-                            )
-                        }
+                    (listOf("All") + FileType.entries.map { it.title }).forEach { option ->
+                        FilterChip(
+                            selected = filter == option,
+                            onClick = { filter = option },
+                            label = { Text(option) },
+                        )
+                    }
                 }
 
                 LazyColumn(
@@ -183,32 +234,68 @@ fun FilesScreen(
                     contentPadding = PaddingValues(bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item {
-                        Text("Folders", fontWeight = FontWeight.Bold)
-                    }
-
-                    items(
-                        folders.filter {
-                            it.name.contains(query, ignoreCase = true) || query.isBlank()
+                    if (filter == "All" && query.isBlank() && groups.isNotEmpty()) {
+                        item {
+                            Text("Folders", fontWeight = FontWeight.Bold)
                         }
-                    ) { file ->
-                        FileCard(file, folder = true)
+                        items(groups, key = { "folder-" + it.first.name }) { (type, list) ->
+                            FileRow(
+                                badge = "📁",
+                                badgeColor = Color(0xFFFFF0E6),
+                                title = type.title,
+                                meta = "${list.size} ${if (list.size == 1) "file" else "files"} · ${formatFileSize(list.sumOf { it.sizeBytes })}",
+                                onClick = { filter = type.title },
+                            )
+                        }
                     }
 
                     item {
-                        Text(
-                            "Recent Files",
-                            modifier = Modifier.padding(top = 8.dp),
-                            fontWeight = FontWeight.Bold,
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (newestFirst) "Recent files" else "Files A–Z",
+                                modifier = Modifier.weight(1f),
+                                fontWeight = FontWeight.Bold,
+                            )
+                            TextButton(onClick = { startUpload() }, enabled = !uploading) {
+                                Text(if (uploading) "Uploading…" else "+ Add file", color = Purple, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    if (uploadMessage.isNotBlank()) {
+                        item {
+                            Text(
+                                uploadMessage,
+                                color = if (uploadMessage == "File uploaded") Aqua else MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+
+                    if (visible.isEmpty()) {
+                        item {
+                            Text(
+                                if (scoped.isEmpty()) "No files yet. Tap “Add file” to upload one from your device."
+                                else "No files match this filter.",
+                                color = Muted,
+                            )
+                        }
+                    }
+
+                    items(visible, key = { it.id }) { file ->
+                        FileRow(
+                            badge = file.type.label,
+                            badgeColor = Color(0xFFECE4FF),
+                            title = file.name,
+                            meta = "${formatFileSize(file.sizeBytes)} · ${file.addedOn.format(shortDate)} · ${file.addedBy}" +
+                                if (projectName.isBlank() && file.project.isNotBlank()) " · ${file.project}" else "",
+                            onClick = { onOpen(file) },
+                            onDelete = { pendingDelete = file },
                         )
-                    }
-
-                    items(
-                        recent.filter {
-                            it.name.contains(query, ignoreCase = true) || query.isBlank()
-                        }
-                    ) { file ->
-                        FileCard(file, folder = false)
                     }
                 }
             }
@@ -220,23 +307,73 @@ fun FilesScreen(
             onCreateTaskClick = onNew,
         )
     }
+
+    if (choosingProject) {
+        AlertDialog(
+            onDismissRequest = { choosingProject = false },
+            title = { Text("Add the file to which project?") },
+            text = {
+                Column {
+                    uploadable.forEach { project ->
+                        TextButton(
+                            onClick = {
+                                choosingProject = false
+                                uploadTarget = project.id
+                                picker.launch(arrayOf("*/*"))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(project.name, modifier = Modifier.fillMaxWidth()) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { choosingProject = false }) { Text("Cancel") } },
+        )
+    }
+
+    pendingDelete?.let { file ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Remove this file?") },
+            text = { Text("“${file.name}” will be removed from the project for everyone. The copy on your device is not affected.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(file)
+                    pendingDelete = null
+                }) { Text("Remove", color = Color(0xFFC9003D)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @Composable
-private fun FileCard(file: NFile, folder: Boolean) {
-    NexaCard {
+private fun FileRow(
+    badge: String,
+    badgeColor: Color,
+    title: String,
+    meta: String,
+    onClick: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CardShape,
+        color = Panel,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                color = if (folder) Color(0xFFFFF0E6) else Color(0xFFECE4FF),
-                shape = CircleShape,
-            ) {
+            Surface(color = badgeColor, shape = CircleShape) {
                 Text(
-                    text = if (folder) "📁" else file.type,
+                    text = badge,
                     modifier = Modifier.padding(10.dp),
                     color = Purple,
                     style = MaterialTheme.typography.labelMedium,
@@ -247,15 +384,23 @@ private fun FileCard(file: NFile, folder: Boolean) {
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(file.name, fontWeight = FontWeight.Bold)
+                Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    file.meta,
+                    meta,
                     color = Muted,
                     style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Text("›", color = Muted, style = MaterialTheme.typography.titleLarge)
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove $title", tint = Muted)
+                }
+            } else {
+                Text("›", color = Muted, style = MaterialTheme.typography.titleLarge)
+            }
         }
     }
 }
@@ -265,6 +410,7 @@ private fun FileCard(file: NFile, folder: Boolean) {
 private fun FilesScreenPreview() {
     NexaTheme {
         FilesScreen(
+            files = emptyList(),
             onBack = {},
             onTabSelected = {},
             onNew = {},

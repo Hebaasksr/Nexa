@@ -23,23 +23,32 @@ fun ProjectsScreen(
     onTabSelected: (Int) -> Unit,
     onNew: () -> Unit,
     onBack: (() -> Unit)? = null,
-    onJoinProject: () -> Unit,
+    invitations: List<Invitation> = emptyList(),
+    onAcceptInvitation: (Invitation) -> Unit = {},
+    onDeclineInvitation: (Invitation) -> Unit = {},
+    onJoinWithCode: (code: String, onResult: (String) -> Unit) -> Unit = { _, _ -> },
+    onLoadSamples: (() -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    var joinCode by rememberSaveable { mutableStateOf("") }
+    var joinMessage by rememberSaveable { mutableStateOf("") }
+    var joinBusy by remember { mutableStateOf(false) }
 
     val shown = projects.filter {
         it.name.contains(query, ignoreCase = true) &&
                 when (filter) {
-                    1 -> it.status == "Active" || it.status == "In Progress"
+                    1 -> !it.archived
                     2 -> it.archived
                     else -> true
                 }
     }
+    val activeCount = projects.count { !it.archived }
 
     NexaWorkspacePage(
         title = "Projects",
-        subtitle = "Product workspace · ${projects.size} active projects",
+        subtitle = "$activeCount active ${if (activeCount == 1) "project" else "projects"}",
         onBack = onBack,
         selectedTab = 4,
         onTabSelected = onTabSelected,
@@ -83,19 +92,40 @@ fun ProjectsScreen(
                 }
             }
 
-            OutlinedButton(
-                onClick = onJoinProject,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).heightIn(min = 50.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Text("Join project", color = Purple, fontWeight = FontWeight.Bold)
-            }
-
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 16.dp),
             ) {
+                if (invitations.isNotEmpty()) {
+                    item {
+                        Text("Invitations for you", fontWeight = FontWeight.Bold)
+                    }
+                    items(invitations.size, key = { "invite-" + invitations[it].id }) { index ->
+                        val invitation = invitations[index]
+                        NexaCard {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(invitation.projectName.ifBlank { "A project" }, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${invitation.invitedBy} invited you as ${invitation.role.title}",
+                                    color = Muted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                if (invitation.note.isNotBlank()) {
+                                    Text("“${invitation.note}”", color = Aqua, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { onAcceptInvitation(invitation) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Purple),
+                                    ) { Text("Accept") }
+                                    OutlinedButton(onClick = { onDeclineInvitation(invitation) }) { Text("Decline") }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 items(shown.size, key = { shown[it].id }) { index ->
                     val project = shown[index]
                     ProjectListCard(project) { onOpenProject(project.id) }
@@ -103,11 +133,29 @@ fun ProjectsScreen(
 
                 if (shown.isEmpty()) {
                     item {
-                        Text(
-                            "No projects match this search.",
-                            color = Muted,
-                            modifier = Modifier.padding(16.dp),
-                        )
+                        if (projects.isEmpty()) {
+                            NexaCard {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text("No projects yet", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "Create a project, join one with a code from a teammate, or load sample projects to explore NEXA.",
+                                        color = Muted,
+                                    )
+                                    if (onLoadSamples != null) {
+                                        OutlinedButton(onClick = onLoadSamples) { Text("Load sample projects") }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                "No projects match this search.",
+                                color = Muted,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
                     }
                 }
 
@@ -125,8 +173,60 @@ fun ProjectsScreen(
                         Text("New project", fontWeight = FontWeight.Bold)
                     }
                 }
+
+                item {
+                    OutlinedButton(
+                        onClick = {
+                            joinCode = ""
+                            joinMessage = ""
+                            joining = true
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Text("Join with a code", color = Purple, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
+    }
+
+    if (joining) {
+        AlertDialog(
+            onDismissRequest = { if (!joinBusy) joining = false },
+            title = { Text("Join a project") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter the 6-character code a teammate shared with you.", color = Muted)
+                    OutlinedTextField(
+                        value = joinCode,
+                        onValueChange = { joinCode = it.uppercase().take(8); joinMessage = "" },
+                        singleLine = true,
+                        placeholder = { Text("e.g. K7Q2MX") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (joinMessage.isNotBlank()) {
+                        Text(joinMessage, color = if (joinMessage.startsWith("Joined")) Aqua else MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = joinCode.isNotBlank() && !joinBusy,
+                    onClick = {
+                        joinBusy = true
+                        onJoinWithCode(joinCode) { message ->
+                            joinBusy = false
+                            joinMessage = message
+                            if (message.startsWith("Joined")) joining = false
+                        }
+                    },
+                ) { Text(if (joinBusy) "Joining…" else "Join") }
+            },
+            dismissButton = { TextButton(onClick = { joining = false }) { Text("Cancel") } },
+        )
     }
 }
 
@@ -208,7 +308,6 @@ private fun ProjectsScreenPreview() {
             onTabSelected = {},
             onNew = {},
             onBack = {},
-            onJoinProject = {},
         )
     }
 }

@@ -174,5 +174,17 @@ The `docs/` directory contains NEXA's Milestone 2 design and architecture docume
 
 
 ---
+## Milestone 3 – Running the app with Firebase
+
+The app uses **Firebase Authentication**, **Cloud Firestore** and **Cloud Storage** (project `nexa-8fbb1`), following the Milestone 3-A database design in `docs/database/`.
+
+1. **Add `google-services.json`** — Firebase console → Project settings → Your apps → Android app `com.nexa.app` → download, then place it in the `app/` folder. (It is gitignored, so each team member adds their own copy.)
+2. **Enable the services** in the Firebase console: Authentication → Sign-in method → *Email/Password*; Firestore Database; Storage.
+3. **Publish the security rules** — copy `firestore.rules` into Firestore → Rules, and `storage.rules` into Storage → Rules, then press *Publish*.
+4. **Build and run** from Android Studio (*Sync Project with Gradle Files*, then Run).
+5. **Try it** — create an account, then use *Projects → Load sample projects* (or *Profile & Settings → Load sample projects*) to add demo data. Share a project's join code so teammates can use *Join with a code*, or invite them by email from the Team screen.
+
+
+---
 
 **NEXA – Where teamwork becomes organized.**

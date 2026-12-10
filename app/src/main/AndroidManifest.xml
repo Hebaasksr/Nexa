@@ -1,5 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="@string/app_name" android:theme="@style/Theme.Nexa">
+
+    <!-- Firebase Authentication, Cloud Firestore and Cloud Storage -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:icon="@drawable/nexa_logo"
+        android:roundIcon="@drawable/nexa_logo"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.Nexa">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -1,4 +1,5 @@
 package com.nexa.app
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,13 +31,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -45,17 +49,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 
-private val DarkSurface = Color(0xFF191C3B)
-private val LightBodyBg = Color(0xFFF7F8FC)
-private val SlateTitle = Color(0xFF1E293B)
-private val SlateDark = Color(0xFF0F172A)
-private val SlateMuted = Color(0xFF64748B)
-private val BorderFocused = Color(0xFFCBD5E1)
-private val BorderUnfocused = Color(0xFFE2E8F0)
-
-private val SearchCategories = listOf("All", "Projects", "Tasks", "Files")
-
+/**
+ * Task result item model for search screen.
+ */
 data class SearchTaskResult(
     val id: String,
     val titlePrefix: String,
@@ -67,74 +65,124 @@ data class SearchTaskResult(
     val statusTextColor: Color,
     val dueDateText: String,
     val dueDateBgColor: Color,
-    val dueDateTextColor: Color
+    val dueDateTextColor: Color,
 )
 
+/**
+ * File result item model for search screen.
+ */
 data class SearchFileResult(
     val id: String,
     val fileName: String,
-    val metadataAndMatch: String
+    val metadataAndMatch: String,
 )
 
+/**
+ * Project result item model for search screen.
+ */
+data class SearchProjectResult(
+    val id: String,
+    val name: String,
+    val meta: String,
+)
+
+/**
+ * UI State for Search Screen.
+ */
 data class SearchUiState(
-    val searchQuery: String = "login",
-    val selectedCategory: String = "All",
-    val resultsCountText: String = "2 results for “login”",
-    val tasksCount: Int = 1,
-    val taskResults: List<SearchTaskResult> = listOf(
-        SearchTaskResult(
-            id = "1",
-            titlePrefix = "Develop ",
-            highlightedWord = "login",
-            titleSuffix = " functionality",
-            projectAndAssignee = "Website Development · Haneen Alotaibi",
-            statusText = "In Progress",
-            statusBgColor = Color(0xFFE5F7FF),
-            statusTextColor = Color(0xFF0096C7),
-            dueDateText = "Due Sep 17",
-            dueDateBgColor = Color(0xFFFFF3E0),
-            dueDateTextColor = Color(0xFFE65100)
-        )
-    ),
-    val filesCount: Int = 1,
-    val fileResults: List<SearchFileResult> = listOf(
-        SearchFileResult(
-            id = "1",
-            fileName = "UI_Mockups.fig",
-            metadataAndMatch = "Mobile App Redesign · 4.8 MB · Aug 22 Match in page: “Login / Error states”"
-        )
-    ),
+    val searchQuery: String = "",
+    val selectedCategory: String = "All", // "All", "Projects", "Tasks", "Files"
+    val resultsCountText: String = "",
+    val tasksCount: Int = 0,
+    val taskResults: List<SearchTaskResult> = emptyList(),
+    val filesCount: Int = 0,
+    val fileResults: List<SearchFileResult> = emptyList(),
     val projectsCount: Int = 0,
-    val projectsEmptyText: String = "No project names match “login”. Try a project name or choose another category.",
+    val projectResults: List<SearchProjectResult> = emptyList(),
+    val projectsEmptyText: String = "",
     val selectedTab: Int = 0
 )
 
+private fun NexaTask.toSearchResult(query: String, today: LocalDate): SearchTaskResult {
+    val (prefix, match, suffix) = highlightParts(title, query)
+    val (statusBg, statusFg) = when (status) {
+        TaskStatus.Done -> Color(0xFFE5F9F0) to Color(0xFF00B862)
+        TaskStatus.Progress -> Color(0xFFE5F7FF) to Color(0xFF0096C7)
+        TaskStatus.Todo -> Color(0xFFF1F5F9) to Color(0xFF64748B)
+    }
+    val (dueBg, dueFg) = when {
+        status == TaskStatus.Done -> Color(0xFFF1F5F9) to Color(0xFF64748B)
+        due.isBefore(today) -> Color(0xFFFFE8E9) to Color(0xFF9D2616)
+        due == today -> Color(0xFFFFF3E0) to Color(0xFFE65100)
+        else -> Color(0xFFF1F5F9) to Color(0xFF64748B)
+    }
+    return SearchTaskResult(
+        id = id,
+        titlePrefix = prefix,
+        highlightedWord = match,
+        titleSuffix = suffix,
+        projectAndAssignee = "$project · ${assignee.ifBlank { "Unassigned" }}",
+        statusText = status.title,
+        statusBgColor = statusBg,
+        statusTextColor = statusFg,
+        dueDateText = if (due == today) "Due today" else "Due ${due.format(shortDate)}",
+        dueDateBgColor = dueBg,
+        dueDateTextColor = dueFg,
+    )
+}
+
+/**
+ * Search screen. Searches task titles, descriptions and assignees, project names and file names.
+ */
 @Composable
 fun SearchScreen(
+    tasks: List<NexaTask>,
+    projects: List<ProjectChannel>,
+    files: List<ProjectFile>,
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit = {},
     onCancelClick: () -> Unit = {},
     onNavigateToTaskDetails: (String) -> Unit = {},
+    onNavigateToProject: (String) -> Unit = {},
     onNavigateToFileDetails: (String) -> Unit = {},
     onTabSelected: (Int) -> Unit = {},
     onCreateTaskClick: () -> Unit = {}
 ) {
-    var searchQuery by rememberSaveable { mutableStateOf("login") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
-    var currentTab by rememberSaveable { mutableIntStateOf(0) }
+    val today = LocalDate.now()
+    val query = searchQuery.trim()
 
-    val matchCount = if (searchQuery.equals("login", ignoreCase = true)) 2 else 0
-    val resultsSummary = if (searchQuery.isNotBlank()) {
-        "$matchCount results for “$searchQuery”"
-    } else {
-        ""
+    val taskHits = tasks.filter { matches(query, it.title, it.description, it.assignee, it.project, it.category) }
+    val projectHits = projects.filter { matches(query, it.name, it.description, it.teamName) }
+    val fileHits = files.filter { matches(query, it.name, it.project, it.addedBy) }
+    val shown = when (selectedCategory) {
+        "Tasks" -> taskHits.size
+        "Projects" -> projectHits.size
+        "Files" -> fileHits.size
+        else -> taskHits.size + projectHits.size + fileHits.size
     }
 
     val uiState = SearchUiState(
         searchQuery = searchQuery,
         selectedCategory = selectedCategory,
-        resultsCountText = resultsSummary,
-        selectedTab = currentTab
+        resultsCountText = if (query.isBlank()) "Type to search tasks, projects and files"
+        else "$shown ${if (shown == 1) "result" else "results"} for “$query”",
+        tasksCount = taskHits.size,
+        taskResults = taskHits.map { it.toSearchResult(query, today) },
+        filesCount = fileHits.size,
+        fileResults = fileHits.map {
+            SearchFileResult(
+                id = it.id,
+                fileName = it.name,
+                metadataAndMatch = "${it.project.ifBlank { "Workspace" }} · ${formatFileSize(it.sizeBytes)} · ${it.addedOn.format(shortDate)} · ${it.addedBy}",
+            )
+        },
+        projectsCount = projectHits.size,
+        projectResults = projectHits.map {
+            SearchProjectResult(it.id, it.name, "${it.teamName} · ${it.status} · ${it.progress}%")
+        },
+        projectsEmptyText = if (query.isBlank()) "" else "No project names match “$query”. Try another name or choose another category.",
     )
 
     SearchContent(
@@ -145,16 +193,17 @@ fun SearchScreen(
         onBackClick = onBackClick,
         onCancelClick = onCancelClick,
         onTaskClick = onNavigateToTaskDetails,
+        onProjectClick = onNavigateToProject,
         onFileClick = onNavigateToFileDetails,
-        onTabSelected = {
-            currentTab = it
-            onTabSelected(it)
-        },
+        onTabSelected = onTabSelected,
         onCreateTaskClick = onCreateTaskClick,
         modifier = modifier
     )
 }
 
+/**
+ * Stateless Composable UI for Search Screen.
+ */
 @Composable
 fun SearchContent(
     uiState: SearchUiState,
@@ -164,11 +213,15 @@ fun SearchContent(
     onBackClick: () -> Unit,
     onCancelClick: () -> Unit,
     onTaskClick: (String) -> Unit,
+    onProjectClick: (String) -> Unit,
     onFileClick: (String) -> Unit,
     onTabSelected: (Int) -> Unit,
     onCreateTaskClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+
     Scaffold(
         containerColor = DarkBackground,
         bottomBar = {
@@ -185,13 +238,67 @@ fun SearchContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            SearchHeader(
-                onBackClick = onBackClick,
-                onCancelClick = onCancelClick
-            )
+            // Dark Header Section
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(DarkBackground)
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                // Top Header Row (Back Button & Cancel)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onBackClick,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .background(Color(0xFF191C3B), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ChevronLeft,
+                            contentDescription = "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
 
+                    TextButton(onClick = onCancelClick) {
+                        Text(
+                            text = "Cancel",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Title & Workspace Subtitle
+                Text(
+                    text = "Search",
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = "Search across your Product workspace",
+                    color = TextMuted,
+                    fontSize = 14.sp
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // White Main Body Container (Scrollable)
             Surface(
-                color = LightBodyBg,
+                color = Color(0xFFF7F8FC),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -201,25 +308,30 @@ fun SearchContent(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 24.dp)
                 ) {
+                    // Global Search Label
                     Text(
                         text = "Global search",
-                        color = SlateTitle,
+                        color = Color(0xFF1E293B),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
 
+                    // Global Search Text Input Box
                     OutlinedTextField(
                         value = uiState.searchQuery,
                         onValueChange = onSearchQueryChange,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                        placeholder = { Text("Search tasks, projects or files", color = Color(0xFF8F9BB3)) },
                         trailingIcon = {
                             if (uiState.searchQuery.isNotEmpty()) {
                                 IconButton(onClick = onClearQueryClick) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Clear search",
-                                        tint = SlateMuted,
+                                        tint = Color(0xFF64748B),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -230,35 +342,75 @@ fun SearchContent(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
-                            focusedBorderColor = BorderFocused,
-                            unfocusedBorderColor = BorderUnfocused,
-                            focusedTextColor = SlateDark,
-                            unfocusedTextColor = SlateDark
+                            focusedBorderColor = Color(0xFFCBD5E1),
+                            unfocusedBorderColor = Color(0xFFE2E8F0),
+                            focusedTextColor = Color(0xFF0F172A),
+                            unfocusedTextColor = Color(0xFF0F172A)
                         )
                     )
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    SearchCategoryTabs(
-                        selectedCategory = uiState.selectedCategory,
-                        onCategorySelected = onCategorySelected
-                    )
+                    // Category Filter Pills Container (All / Projects / Tasks / Files)
+                    Surface(
+                        color = Color.White,
+                        shape = RoundedCornerShape(24.dp),
+                        shadowElevation = 1.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            listOf("All", "Projects", "Tasks", "Files").forEach { category ->
+                                val isSelected = uiState.selectedCategory == category
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(if (isSelected) PrimaryPurple else Color.Transparent)
+                                        .clickable { onCategorySelected(category) }
+                                        .padding(vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = category,
+                                        color = if (isSelected) Color.White else Color(0xFF64748B),
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    // Results Summary Subtitle
                     if (uiState.resultsCountText.isNotEmpty()) {
                         Text(
                             text = uiState.resultsCountText,
-                            color = SlateMuted,
+                            color = Color(0xFF64748B),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         )
+
                         Spacer(modifier = Modifier.height(20.dp))
                     }
 
-                    if (uiState.selectedCategory == "All" || uiState.selectedCategory == "Tasks") {
-                        SectionHeading(title = "Tasks · ${uiState.tasksCount}")
+                    // Tasks Section Header & Results
+                    if (uiState.searchQuery.isNotBlank() && (uiState.selectedCategory == "All" || uiState.selectedCategory == "Tasks")) {
+                        Text(
+                            text = "Tasks · ${uiState.tasksCount}",
+                            color = Color(0xFF0F172A),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
                         Spacer(modifier = Modifier.height(12.dp))
+
                         uiState.taskResults.forEach { task ->
                             TaskResultCard(
                                 task = task,
@@ -268,9 +420,17 @@ fun SearchContent(
                         }
                     }
 
-                    if (uiState.selectedCategory == "All" || uiState.selectedCategory == "Files") {
-                        SectionHeading(title = "Files · ${uiState.filesCount}")
+                    // Files Section Header & Results
+                    if (uiState.searchQuery.isNotBlank() && (uiState.selectedCategory == "All" || uiState.selectedCategory == "Files")) {
+                        Text(
+                            text = "Files · ${uiState.filesCount}",
+                            color = Color(0xFF0F172A),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
                         Spacer(modifier = Modifier.height(12.dp))
+
                         uiState.fileResults.forEach { file ->
                             FileResultCard(
                                 file = file,
@@ -280,15 +440,48 @@ fun SearchContent(
                         }
                     }
 
-                    if (uiState.selectedCategory == "All" || uiState.selectedCategory == "Projects") {
-                        SectionHeading(title = "Projects · ${uiState.projectsCount}")
-                        Spacer(modifier = Modifier.height(10.dp))
+                    // Projects Section Header & Results
+                    if (uiState.searchQuery.isNotBlank() && (uiState.selectedCategory == "All" || uiState.selectedCategory == "Projects")) {
                         Text(
-                            text = uiState.projectsEmptyText,
-                            color = SlateMuted,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp
+                            text = "Projects · ${uiState.projectsCount}",
+                            color = Color(0xFF0F172A),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
                         )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        if (uiState.projectResults.isEmpty()) {
+                            Text(
+                                text = uiState.projectsEmptyText,
+                                color = Color(0xFF64748B),
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp
+                            )
+                        }
+
+                        uiState.projectResults.forEach { project ->
+                            Card(
+                                onClick = { onProjectClick(project.id) },
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(18.dp)) {
+                                    Text(
+                                        text = project.name,
+                                        color = Color(0xFF0F172A),
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(text = project.meta, color = Color(0xFF64748B), fontSize = 13.sp)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
+                        }
+
                         Spacer(modifier = Modifier.height(24.dp))
                     }
                 }
@@ -297,117 +490,9 @@ fun SearchContent(
     }
 }
 
-@Composable
-private fun SearchHeader(
-    onBackClick: () -> Unit,
-    onCancelClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(DarkBackground)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBackClick,
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(DarkSurface, CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ChevronLeft,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            TextButton(onClick = onCancelClick) {
-                Text(
-                    text = "Cancel",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = "Search",
-            color = Color.White,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = "Search across your Product workspace",
-            color = TextMuted,
-            fontSize = 14.sp
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun SearchCategoryTabs(
-    selectedCategory: String,
-    onCategorySelected: (String) -> Unit
-) {
-    Surface(
-        color = Color.White,
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            SearchCategories.forEach { category ->
-                val isSelected = selectedCategory == category
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (isSelected) PrimaryPurple else Color.Transparent)
-                        .clickable { onCategorySelected(category) }
-                        .padding(vertical = 10.dp)
-                ) {
-                    Text(
-                        text = category,
-                        color = if (isSelected) Color.White else SlateMuted,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionHeading(title: String) {
-    Text(
-        text = title,
-        color = SlateDark,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold
-    )
-}
-
+/**
+ * Task Search Result Card Component.
+ */
 @Composable
 fun TaskResultCard(
     task: SearchTaskResult,
@@ -415,6 +500,7 @@ fun TaskResultCard(
     modifier: Modifier = Modifier
 ) {
     Card(
+        onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -425,9 +511,10 @@ fun TaskResultCard(
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
+            // Task Title with highlighted search term
             val annotatedTitle = buildAnnotatedString {
                 append(task.titlePrefix)
-                withStyle(SpanStyle(color = PrimaryPurple, fontWeight = FontWeight.Bold)) {
+                withStyle(style = SpanStyle(color = PrimaryPurple, fontWeight = FontWeight.Bold)) {
                     append(task.highlightedWord)
                 }
                 append(task.titleSuffix)
@@ -435,7 +522,7 @@ fun TaskResultCard(
 
             Text(
                 text = annotatedTitle,
-                color = SlateDark,
+                color = Color(0xFF0F172A),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -444,61 +531,62 @@ fun TaskResultCard(
 
             Text(
                 text = task.projectAndAssignee,
-                color = SlateMuted,
+                color = Color(0xFF64748B),
                 fontSize = 13.sp
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            // Badges Row (Status Badge & Due Date Badge)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ResultBadge(
-                    text = task.statusText,
-                    bgColor = task.statusBgColor,
-                    textColor = task.statusTextColor
-                )
-                ResultBadge(
-                    text = task.dueDateText,
-                    bgColor = task.dueDateBgColor,
-                    textColor = task.dueDateTextColor
-                )
+                // Status Badge
+                Box(
+                    modifier = Modifier
+                        .background(task.statusBgColor, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = task.statusText,
+                        color = task.statusTextColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // Due Date Badge
+                Box(
+                    modifier = Modifier
+                        .background(task.dueDateBgColor, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = task.dueDateText,
+                        color = task.dueDateTextColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            // Action Link (View task details ›)
             Text(
                 text = "View task details ›",
                 color = PrimaryPurple,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onClick)
+                fontWeight = FontWeight.Bold
             )
         }
     }
 }
 
-@Composable
-private fun ResultBadge(
-    text: String,
-    bgColor: Color,
-    textColor: Color
-) {
-    Box(
-        modifier = Modifier
-            .background(bgColor, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    ) {
-        Text(
-            text = text,
-            color = textColor,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
+/**
+ * File Search Result Card Component.
+ */
 @Composable
 fun FileResultCard(
     file: SearchFileResult,
@@ -519,7 +607,7 @@ fun FileResultCard(
         ) {
             Text(
                 text = file.fileName,
-                color = SlateDark,
+                color = Color(0xFF0F172A),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -528,7 +616,7 @@ fun FileResultCard(
 
             Text(
                 text = file.metadataAndMatch,
-                color = SlateMuted,
+                color = Color(0xFF64748B),
                 fontSize = 13.sp,
                 lineHeight = 18.sp
             )
@@ -540,6 +628,6 @@ fun FileResultCard(
 @Composable
 fun SearchScreenPreview() {
     Project_M3Theme {
-        SearchScreen()
+        SearchScreen(tasks = demoTasks(), projects = emptyList(), files = emptyList())
     }
 }

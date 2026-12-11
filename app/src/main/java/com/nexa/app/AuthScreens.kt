@@ -37,10 +37,17 @@ private val AuthTeal = Color(0xFF00D6D2)
 private val AuthMuted = Color(0xFFA7AAC3)
 private val AuthBorder = Color(0xFFB5B5CC)
 
+/**
+ * Sign in, create account and reset password (Firebase Authentication).
+ * Each action calls back with an error message, or null on success. Navigation after a
+ * successful sign-in is handled by MainActivity, which watches the signed-in user.
+ */
 @Composable
 fun AuthFlowScreen(
     startMode: AuthMode,
-    onAuthenticated: () -> Unit,
+    onSignIn: (email: String, password: String, onResult: (String?) -> Unit) -> Unit,
+    onSignUp: (name: String, email: String, password: String, onResult: (String?) -> Unit) -> Unit,
+    onResetPassword: (email: String, onResult: (String?) -> Unit) -> Unit,
 ) {
     var mode by rememberSaveable(startMode) {
         mutableStateOf(startMode)
@@ -64,6 +71,9 @@ fun AuthFlowScreen(
         mutableStateOf("")
     }
     var resetSent by rememberSaveable {
+        mutableStateOf(false)
+    }
+    var busy by remember {
         mutableStateOf(false)
     }
 
@@ -97,17 +107,22 @@ fun AuthFlowScreen(
                         showPassword = !showPassword
                     },
                     message = message,
+                    busy = busy,
                     onForgotPassword = {
                         mode = AuthMode.ResetPassword
                         message = ""
                         resetSent = false
                     },
                     onSignIn = {
-                        message = if (email.isBlank() || password.isBlank()) {
-                            "Enter your email and password."
+                        if (email.isBlank() || password.isBlank()) {
+                            message = "Enter your email and password."
                         } else {
-                            onAuthenticated()
-                            ""
+                            busy = true
+                            message = ""
+                            onSignIn(email, password) { error ->
+                                busy = false
+                                message = error.orEmpty()
+                            }
                         }
                     },
                     onCreateAccount = {
@@ -144,25 +159,31 @@ fun AuthFlowScreen(
                         message = ""
                     },
                     message = message,
+                    busy = busy,
                     onCreateAccount = {
-                        val validPassword =
-                            password.length >= 8 &&
-                                    password.any { it.isUpperCase() } &&
-                                    password.any { it.isDigit() }
-
-                        message = when {
+                        val problem = when {
                             name.isBlank() || email.isBlank() || password.isBlank() ->
                                 "Complete the required fields."
 
-                            !validPassword ->
+                            !isValidEmail(email) ->
+                                "Enter a valid email address."
+
+                            !isStrongPassword(password) ->
                                 "Use at least 8 characters, including a number and an uppercase letter."
 
                             !agree ->
                                 "Agree to the Terms of Service and Privacy Policy to continue."
 
-                            else -> {
-                                onAuthenticated()
-                                ""
+                            else -> null
+                        }
+                        if (problem != null) {
+                            message = problem
+                        } else {
+                            busy = true
+                            message = ""
+                            onSignUp(name, email, password) { error ->
+                                busy = false
+                                message = error.orEmpty()
                             }
                         }
                     },
@@ -183,13 +204,19 @@ fun AuthFlowScreen(
                     },
                     message = message,
                     resetSent = resetSent,
+                    busy = busy,
                     onSendResetLink = {
                         if (email.isBlank()) {
                             message = "Enter your account email."
                             resetSent = false
                         } else {
+                            busy = true
                             message = ""
-                            resetSent = true
+                            onResetPassword(email) { error ->
+                                busy = false
+                                resetSent = error == null
+                                message = error.orEmpty()
+                            }
                         }
                     },
                     onBackToSignIn = {
@@ -223,6 +250,7 @@ private fun LoginContent(
     showPassword: Boolean,
     onTogglePassword: () -> Unit,
     message: String,
+    busy: Boolean,
     onForgotPassword: () -> Unit,
     onSignIn: () -> Unit,
     onCreateAccount: () -> Unit,
@@ -264,7 +292,7 @@ private fun LoginContent(
     Spacer(Modifier.height(26.dp))
 
     AuthField(
-        label = "Email or username",
+        label = "Email",
         value = email,
         onValueChange = onEmailChange,
         placeholder = "e.g. heba@nexaapp.io",
@@ -323,6 +351,7 @@ private fun LoginContent(
 
     Button(
         onClick = onSignIn,
+        enabled = !busy,
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp),
@@ -331,7 +360,7 @@ private fun LoginContent(
             containerColor = AuthPurple,
         ),
     ) {
-        Text("Sign In", fontWeight = FontWeight.Bold)
+        if (busy) AuthProgress() else Text("Sign In", fontWeight = FontWeight.Bold)
     }
 
     Row(
@@ -394,6 +423,7 @@ private fun SignUpContent(
     agree: Boolean,
     onAgreeChange: (Boolean) -> Unit,
     message: String,
+    busy: Boolean,
     onCreateAccount: () -> Unit,
     onSignIn: () -> Unit,
 ) {
@@ -503,6 +533,7 @@ private fun SignUpContent(
 
     Button(
         onClick = onCreateAccount,
+        enabled = !busy,
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp),
@@ -511,7 +542,7 @@ private fun SignUpContent(
             containerColor = AuthPurple,
         ),
     ) {
-        Text("Create account", fontWeight = FontWeight.Bold)
+        if (busy) AuthProgress() else Text("Create account", fontWeight = FontWeight.Bold)
     }
 
     TextButton(
@@ -532,6 +563,7 @@ private fun ResetPasswordContent(
     onEmailChange: (String) -> Unit,
     message: String,
     resetSent: Boolean,
+    busy: Boolean,
     onSendResetLink: () -> Unit,
     onBackToSignIn: () -> Unit,
 ) {
@@ -586,6 +618,7 @@ private fun ResetPasswordContent(
 
     Button(
         onClick = onSendResetLink,
+        enabled = !busy,
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp),
@@ -594,7 +627,7 @@ private fun ResetPasswordContent(
             containerColor = AuthPurple,
         ),
     ) {
-        Text("Send reset link", fontWeight = FontWeight.Bold)
+        if (busy) AuthProgress() else Text("Send reset link", fontWeight = FontWeight.Bold)
     }
 
     AuthMessage(message)
@@ -684,6 +717,15 @@ private fun AuthField(
             ),
         )
     }
+}
+
+@Composable
+private fun AuthProgress() {
+    CircularProgressIndicator(
+        modifier = Modifier.size(22.dp),
+        color = Color.White,
+        strokeWidth = 2.dp,
+    )
 }
 
 @Composable

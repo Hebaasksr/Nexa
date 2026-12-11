@@ -14,10 +14,7 @@ import com.nexa.app.data.model.TaskStatusValue
 import com.nexa.app.newJoinCode
 import java.time.LocalDate
 
-/**
- * Writes sample projects and tasks for the signed-in user (M3A section 6, seedDemoData()).
- * Used from "Load sample projects" so a new account has something to explore.
- */
+
 class DemoSeeder(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) {
 
     private fun day(offset: Long): Timestamp = LocalDate.now().plusDays(offset).toTimestamp()

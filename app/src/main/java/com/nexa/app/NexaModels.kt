@@ -2,15 +2,7 @@ package com.nexa.app
 
 import java.time.LocalDate
 
-/*
- * Shared data models for the NEXA app.
- * This file has no Android dependencies so the models can be reused by screens,
- * view models and plain unit tests.
- */
 
-// ---------------------------------------------------------------------------
-// Tasks
-// ---------------------------------------------------------------------------
 
 enum class TaskStatus(val title: String) {
     Todo("To Do"),
@@ -32,7 +24,6 @@ data class NexaTask(
     val status: TaskStatus = TaskStatus.Todo,
     val checklist: List<TaskCheck> = emptyList(),
     val comments: List<String> = emptyList(),
-    /** Firestore ids. [project] and [assignee] hold display names resolved from these. */
     val projectId: String = "",
     val assigneeId: String? = null,
 )
@@ -46,9 +37,7 @@ data class TaskFields(
     val priority: String = "",
 )
 
-// ---------------------------------------------------------------------------
-// Workspace: people, projects, chat, invitations
-// ---------------------------------------------------------------------------
+
 
 data class TeamMember(
     val name: String,
@@ -57,7 +46,6 @@ data class TeamMember(
     val accent: Long,
     val userId: String = "",
     val email: String = "",
-    /** Ids of the projects this person shares with the signed-in user. */
     val projectIds: Set<String> = emptySet(),
 )
 
@@ -78,9 +66,7 @@ data class ProjectChannel(
     val progress: Int = 0,
     val archived: Boolean = false,
     val ownerId: String = "",
-    /** Code other students enter to join the project. */
     val joinCode: String = "",
-    /** The signed-in user's role in this project (OWNER, ADMIN, MEMBER, VIEWER). */
     val myRole: String = "",
     val memberCount: Int = 0,
 )
@@ -91,7 +77,6 @@ data class ChatMessage(
     val body: String,
     val attachment: String? = null,
     val senderId: String = "",
-    /** Download URL of the attached file, when there is one. */
     val attachmentUrl: String? = null,
 )
 
@@ -105,9 +90,7 @@ data class Invitation(
     val invitedBy: String = "",
 )
 
-// ---------------------------------------------------------------------------
-// Account and preferences
-// ---------------------------------------------------------------------------
+
 
 data class UserAccount(
     val name: String,
@@ -122,9 +105,7 @@ data class UserPreferences(
     val emailDigest: Boolean = false,
 )
 
-// ---------------------------------------------------------------------------
-// Files
-// ---------------------------------------------------------------------------
+
 
 enum class FileType(val title: String, val label: String) {
     Document("Documents", "DOC"),
@@ -141,14 +122,11 @@ data class ProjectFile(
     val addedBy: String,
     val project: String,
     val type: FileType,
-    /** Download URL of the file content (Cloud Storage). */
     val uri: String? = null,
     val projectId: String = "",
 )
 
-// ---------------------------------------------------------------------------
-// Notifications
-// ---------------------------------------------------------------------------
+
 
 enum class NotificationIconType {
     TASK_ASSIGNED,
@@ -165,8 +143,6 @@ data class NotificationItem(
     val metadataText: String,
     val iconType: NotificationIconType,
     val isNew: Boolean = false,
-    /** True for items in the "Today" section, false for "Earlier". */
     val isToday: Boolean = true,
-    /** Navigation route to open when the notification is tapped. */
     val route: String? = null,
 )

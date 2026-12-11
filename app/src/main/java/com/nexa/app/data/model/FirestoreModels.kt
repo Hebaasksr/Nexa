@@ -4,15 +4,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 
-/*
- * Firestore documents for NEXA, following the Milestone 3-A design
- * (docs/database/Team05_M3A_Database.pdf). Field names match the data dictionary.
- *
- * Mapping is written by hand (no reflection), so field names stay explicit and
- * documents written by older versions still load.
- *
- * Fields added on top of the M3A schema are marked "Extra".
- */
+
 
 object Collections {
     const val USERS = "users"
@@ -26,14 +18,13 @@ object Collections {
     const val NOTIFICATIONS = "notifications"
 }
 
-/** Enum values are saved as strings (M3A section 6). */
+
 object ProjectStatus { const val ACTIVE = "ACTIVE"; const val ARCHIVED = "ARCHIVED" }
 object MemberRole { const val OWNER = "OWNER"; const val ADMIN = "ADMIN"; const val MEMBER = "MEMBER"; const val VIEWER = "VIEWER" }
 object InvitationStatus { const val PENDING = "PENDING"; const val ACCEPTED = "ACCEPTED"; const val DECLINED = "DECLINED" }
 object TaskStatusValue { const val TODO = "TODO"; const val IN_PROGRESS = "IN_PROGRESS"; const val DONE = "DONE" }
 object TaskPriority { const val LOW = "LOW"; const val MEDIUM = "MEDIUM"; const val HIGH = "HIGH" }
 
-/** users/{userId} — userId is the Firebase Auth UID. */
 data class User(
     val userId: String,
     val fullName: String,
@@ -50,7 +41,6 @@ data class User(
     )
 }
 
-/** projects/{projectId} */
 data class Project(
     val projectId: String,
     val ownerId: String,
@@ -73,14 +63,12 @@ data class Project(
     )
 }
 
-/** projectMembers/{projectId_userId} */
 data class ProjectMember(
     val membershipId: String,
     val projectId: String,
     val userId: String,
     val role: String = MemberRole.MEMBER,
     val joinedAt: Timestamp? = null,
-    /** Extra: set when the membership comes from an invitation, so security rules can verify the role. */
     val invitationId: String? = null,
 ) {
     fun toMap(): Map<String, Any?> = buildMap {
@@ -97,7 +85,6 @@ data class ProjectMember(
     }
 }
 
-/** invitations/{invitationId} */
 data class Invitation(
     val invitationId: String,
     val projectId: String,
@@ -107,9 +94,7 @@ data class Invitation(
     val note: String? = null,
     val status: String = InvitationStatus.PENDING,
     val createdAt: Timestamp? = null,
-    /** Extra: the invited student is not a member yet, so they cannot read the project document. */
     val projectName: String = "",
-    /** Extra: shown to the invited student ("Ghaida invited you"). */
     val invitedByName: String = "",
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
@@ -126,12 +111,10 @@ data class Invitation(
     )
 }
 
-/** Extra: one acceptance-checklist entry, stored inside the task document. */
 data class ChecklistItem(val title: String, val checked: Boolean = false) {
     fun toMap(): Map<String, Any> = mapOf("title" to title, "checked" to checked)
 }
 
-/** tasks/{taskId} */
 data class Task(
     val taskId: String,
     val projectId: String,
@@ -142,9 +125,7 @@ data class Task(
     val priority: String = TaskPriority.MEDIUM,
     val status: String = TaskStatusValue.TODO,
     val createdAt: Timestamp? = null,
-    /** Extra: label shown on task cards (e.g. "Frontend"). */
     val category: String = "General",
-    /** Extra: acceptance checklist shown on Task Details. */
     val checklist: List<ChecklistItem> = emptyList(),
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
@@ -162,14 +143,12 @@ data class Task(
     )
 }
 
-/** taskComments/{commentId} */
 data class TaskComment(
     val commentId: String,
     val taskId: String,
     val authorId: String,
     val content: String,
     val createdAt: Timestamp? = null,
-    /** Extra: lets security rules and queries check project membership directly. */
     val projectId: String = "",
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
@@ -182,7 +161,6 @@ data class TaskComment(
     )
 }
 
-/** projectFiles/{fileId}; file content in Storage at projects/{projectId}/files/{fileId} */
 data class ProjectFile(
     val fileId: String,
     val projectId: String,
@@ -190,9 +168,7 @@ data class ProjectFile(
     val fileName: String,
     val storageUrl: String,
     val uploadedAt: Timestamp? = null,
-    /** Extra: shown in the file list. */
     val sizeBytes: Long = 0L,
-    /** Extra: MIME type reported by the device. */
     val contentType: String? = null,
 ) {
     fun toMap(): Map<String, Any?> = mapOf(
@@ -207,7 +183,6 @@ data class ProjectFile(
     )
 }
 
-/** chatMessages/{messageId} */
 data class ChatMessage(
     val messageId: String,
     val projectId: String,
@@ -226,7 +201,6 @@ data class ChatMessage(
     )
 }
 
-/** notifications/{notificationId} */
 data class Notification(
     val notificationId: String,
     val userId: String,
@@ -247,13 +221,9 @@ data class Notification(
     )
 }
 
-// ---------------------------------------------------------------------------
-// Reading documents. Each returns null when a required field is missing.
-// ---------------------------------------------------------------------------
 
 private fun DocumentSnapshot.str(field: String): String? = getString(field)
 
-/** Reads a timestamp; a server timestamp still being written reads as "now" instead of null. */
 private fun DocumentSnapshot.ts(field: String): Timestamp? =
     getTimestamp(field, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
 

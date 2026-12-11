@@ -24,7 +24,6 @@ class AuthRepository(
 ) {
     val currentUser: FirebaseUser? get() = auth.currentUser
 
-    /** Emits the signed-in Firebase user, or null after sign-out. */
     fun authState(): Flow<FirebaseUser?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser) }
         auth.addAuthStateListener(listener)
@@ -61,7 +60,6 @@ class AuthRepository(
         db.collection(Collections.USERS).document(user.uid).set(changes, SetOptions.merge()).await()
     }
 
-    /** Firebase requires a recent sign-in, so the current password is checked first. */
     suspend fun changePassword(currentPassword: String, newPassword: String) {
         val user = auth.currentUser ?: error("Not signed in")
         val email = user.email ?: error("This account has no email address")
@@ -69,7 +67,6 @@ class AuthRepository(
         user.updatePassword(newPassword).await()
     }
 
-    /** Deletes the profile document and the Firebase account. Project data stays with the team. */
     suspend fun deleteAccount(currentPassword: String) {
         val user = auth.currentUser ?: error("Not signed in")
         val email = user.email ?: error("This account has no email address")
@@ -91,7 +88,6 @@ class AuthRepository(
     }
 
     companion object {
-        /** Turns Firebase Auth errors into short messages for the sign-in screens. */
         fun friendlyMessage(error: Throwable): String {
             val code = (error as? FirebaseAuthException)?.errorCode.orEmpty()
             return when (code) {

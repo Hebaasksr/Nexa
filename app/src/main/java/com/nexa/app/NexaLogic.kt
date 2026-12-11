@@ -6,21 +6,15 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/*
- * Plain Kotlin helpers shared by the screens and view models.
- * No Android dependencies, so these can be unit tested on the JVM.
- */
+
 
 internal val shortDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
 internal val longDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.ENGLISH)
 internal val headerDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
 internal val monthYear: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
-// ---------------------------------------------------------------------------
-// Project progress
-// ---------------------------------------------------------------------------
 
-/** How far a single task is, from 0 to 100. */
+
 internal fun taskProgressPercent(task: NexaTask): Int = when (task.status) {
     TaskStatus.Done -> 100
     TaskStatus.Todo -> 0
@@ -31,17 +25,13 @@ internal fun taskProgressPercent(task: NexaTask): Int = when (task.status) {
     }
 }
 
-/** Tasks of a project: matched by Firestore id, or by name for tasks without one. */
 internal fun tasksForProject(project: ProjectChannel, tasks: List<NexaTask>): List<NexaTask> =
     tasks.filter {
         if (it.projectId.isNotEmpty()) it.projectId == project.id
         else it.project.trim().equals(project.name.trim(), ignoreCase = true)
     }
 
-/**
- * Returns a copy of the project whose progress and status reflect its tasks.
- * Projects without tasks keep their stored values.
- */
+
 internal fun ProjectChannel.withStats(tasks: List<NexaTask>): ProjectChannel {
     val own = tasksForProject(this, tasks)
     if (own.isEmpty()) return if (archived) copy(status = "Archived") else this
@@ -57,15 +47,7 @@ internal fun ProjectChannel.withStats(tasks: List<NexaTask>): ProjectChannel {
     return copy(progress = percent, status = newStatus)
 }
 
-// ---------------------------------------------------------------------------
-// Notifications
-// ---------------------------------------------------------------------------
 
-/**
- * Deadline reminders computed on the device from the task list: overdue tasks and tasks due today
- * that are assigned to [userName] or to nobody. Ids are stable so read state can be remembered.
- * (Assignments, comments and mentions are stored as Firestore notifications instead.)
- */
 internal fun deadlineNotifications(
     tasks: List<NexaTask>,
     userName: String,
@@ -103,7 +85,6 @@ internal fun deadlineNotifications(
     return items.map { it.copy(isNew = it.id !in readIds) }
 }
 
-/** One notification per pending invitation sent to the signed-in user. */
 internal fun invitationNotifications(
     invitations: List<Invitation>,
     readIds: Set<String>,
@@ -125,24 +106,17 @@ internal fun invitationNotifications(
     )
 }
 
-/** Names mentioned in a chat message as @FirstName, matched against [names]. */
 internal fun mentionedNames(body: String, names: List<String>): List<String> =
     names.filter { name ->
         val first = name.trim().substringBefore(" ")
         first.isNotBlank() && Regex("@${Regex.escape(first)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(body)
     }
 
-/** Random code students type to join a project, e.g. "K7Q2MX". Avoids look-alike characters. */
 internal fun newJoinCode(random: java.util.Random = java.security.SecureRandom()): String {
     val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     return (1..6).map { alphabet[random.nextInt(alphabet.length)] }.joinToString("")
 }
 
-// ---------------------------------------------------------------------------
-// Calendar
-// ---------------------------------------------------------------------------
-
-/** Cells for a month grid that starts on Sunday. Blank leading cells are null. */
 internal fun monthGrid(month: YearMonth): List<LocalDate?> {
     val first = month.atDay(1)
     // DayOfWeek: MONDAY = 1 ... SUNDAY = 7. Sunday-first offset:
@@ -150,17 +124,12 @@ internal fun monthGrid(month: YearMonth): List<LocalDate?> {
     return List(leading) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
 }
 
-/** The Sunday-to-Saturday week that contains [date]. */
 internal fun weekOf(date: LocalDate): List<LocalDate> {
     val sunday = date.minusDays((date.dayOfWeek.value % 7).toLong())
     return (0L until 7L).map { sunday.plusDays(it) }
 }
 
-// ---------------------------------------------------------------------------
-// Search
-// ---------------------------------------------------------------------------
 
-/** Splits [text] around the first case-insensitive match of [query]. */
 internal fun highlightParts(text: String, query: String): Triple<String, String, String> {
     val q = query.trim()
     if (q.isEmpty()) return Triple(text, "", "")
@@ -174,9 +143,7 @@ internal fun matches(query: String, vararg fields: String): Boolean {
     return q.isNotEmpty() && fields.any { it.contains(q, ignoreCase = true) }
 }
 
-// ---------------------------------------------------------------------------
-// Accounts
-// ---------------------------------------------------------------------------
+
 
 internal fun isStrongPassword(password: String): Boolean =
     password.length >= 8 && password.any { it.isUpperCase() } && password.any { it.isDigit() }
@@ -192,9 +159,6 @@ internal fun hashPassword(email: String, password: String): String {
     return digest.joinToString("") { "%02x".format(it) }
 }
 
-// ---------------------------------------------------------------------------
-// Files
-// ---------------------------------------------------------------------------
 
 internal fun formatFileSize(bytes: Long): String = when {
     bytes <= 0 -> "—"

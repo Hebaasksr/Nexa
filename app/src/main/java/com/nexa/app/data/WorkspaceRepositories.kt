@@ -14,10 +14,7 @@ import com.nexa.app.data.model.toNotification
 import com.nexa.app.data.model.toProjectFile
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Project files: metadata in Firestore (projectFiles), content in Cloud Storage at
- * projects/{projectId}/files/{fileId} (M3A section 6, FileRepository).
- */
+
 class FileRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val storage: FirebaseStorage = FirebaseStorage.getInstance(),
@@ -28,7 +25,6 @@ class FileRepository(
         files.whereEqualTo("projectId", id).observe("files") { it.toProjectFile() }
     }
 
-    /** Uploads the file to Storage, then saves its metadata. Returns the saved metadata. */
     suspend fun uploadFile(projectId: String, uploaderId: String, uri: Uri, resolver: ContentResolver): ProjectFile {
         var name = "File"
         var size = 0L
@@ -61,7 +57,6 @@ class FileRepository(
     }
 }
 
-/** Project chat (M3A section 6, ChatRepository). Messages are sorted by sentAt on the device. */
 class ChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) {
     private val messages get() = db.collection(Collections.CHAT_MESSAGES)
 
@@ -82,14 +77,12 @@ class ChatRepository(private val db: FirebaseFirestore = FirebaseFirestore.getIn
     }
 }
 
-/** In-app notifications (M3A section 6, NotificationRepository). */
 class NotificationRepository(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) {
     private val notifications get() = db.collection(Collections.NOTIFICATIONS)
 
     fun forUser(userId: String): Flow<List<Notification>> =
         notifications.whereEqualTo("userId", userId).observe("notifications") { it.toNotification() }
 
-    /** Sends a notification to another member (assignment, comment, mention). */
     fun notify(userId: String, projectId: String, title: String, body: String) {
         val ref = notifications.document()
         ref.set(Notification(ref.id, userId, projectId, title, body).toMap())

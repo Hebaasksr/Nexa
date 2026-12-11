@@ -10,10 +10,7 @@ import com.nexa.app.data.model.toTask
 import com.nexa.app.data.model.toTaskComment
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Tasks and task comments (M3A section 6, TaskRepository).
- * Writes go to Firestore's local cache first, so the UI updates immediately (also offline).
- */
+
 class TaskRepository(private val db: FirebaseFirestore = FirebaseFirestore.getInstance()) {
     private val tasks get() = db.collection(Collections.TASKS)
     private val comments get() = db.collection(Collections.TASK_COMMENTS)
@@ -26,7 +23,6 @@ class TaskRepository(private val db: FirebaseFirestore = FirebaseFirestore.getIn
         comments.whereEqualTo("projectId", id).observe("comments") { it.toTaskComment() }
     }
 
-    /** A new document id, so the caller knows the task id before it is saved. */
     fun newTaskId(): String = tasks.document().id
 
     fun createTask(task: Task) {
@@ -34,7 +30,6 @@ class TaskRepository(private val db: FirebaseFirestore = FirebaseFirestore.getIn
             .addOnFailureListener { DataErrors.report("Creating the task", it) }
     }
 
-    /** Updates the fields the edit form changes. Status, checklist and createdAt are left as they are. */
     fun updateTask(
         taskId: String,
         projectId: String,
@@ -68,7 +63,6 @@ class TaskRepository(private val db: FirebaseFirestore = FirebaseFirestore.getIn
             .addOnFailureListener { DataErrors.report("Updating the checklist", it) }
     }
 
-    /** Deletes the task and its comments in one batch (M3A section 4: CASCADE). */
     suspend fun deleteTask(taskId: String, projectId: String) {
         // Filtering on projectId too lets the security rules check membership for this query.
         val taskComments = runCatching {

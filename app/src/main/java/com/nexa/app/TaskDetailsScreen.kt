@@ -8,6 +8,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
@@ -33,8 +35,14 @@ internal fun TaskDetailsScreen(
     onTabSelected: (Int) -> Unit,
     onNew: () -> Unit,
     member: TeamMember? = null,
+    onSetStatus: (TaskStatus) -> Unit = {},
+    onAddCheck: (String) -> Unit = {},
+    onRemoveCheck: (Int) -> Unit = {},
 ) {
     var draft by rememberSaveable(task.id) {
+        mutableStateOf("")
+    }
+    var newCheck by rememberSaveable(task.id) {
         mutableStateOf("")
     }
 
@@ -87,6 +95,19 @@ internal fun TaskDetailsScreen(
                             "Due today",
                             Color(0xFFFFEDD5),
                             Color(0xFF8A4000),
+                        )
+                    }
+                }
+
+                Row(
+                    Modifier.padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TaskStatus.entries.forEach { status ->
+                        FilterChip(
+                            selected = task.status == status,
+                            onClick = { if (task.status != status) onSetStatus(status) },
+                            label = { Text(status.title) },
                         )
                     }
                 }
@@ -145,7 +166,6 @@ internal fun TaskDetailsScreen(
                 }
             }
 
-            // Checklist box stays visible even when the task has no checklist items.
             item {
                 NexaCard {
                     Column(
@@ -182,11 +202,42 @@ internal fun TaskDetailsScreen(
                                     )
                                     Text(
                                         check.title,
-                                        Modifier.padding(vertical = 8.dp),
+                                        Modifier
+                                            .weight(1f)
+                                            .padding(vertical = 8.dp),
                                     )
+                                    IconButton(onClick = { onRemoveCheck(index) }) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Remove ${check.title}",
+                                            tint = Muted,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
+
+                        OutlinedTextField(
+                            value = newCheck,
+                            onValueChange = { newCheck = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Add a checklist item…") },
+                            singleLine = true,
+                            shape = CardShape,
+                            colors = taskFieldColors(),
+                            trailingIcon = {
+                                IconButton(
+                                    enabled = newCheck.isNotBlank(),
+                                    onClick = {
+                                        onAddCheck(newCheck)
+                                        newCheck = ""
+                                    },
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add checklist item")
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -199,7 +250,6 @@ internal fun TaskDetailsScreen(
                 )
             }
 
-            // Show an empty comment box when there are no comments yet.
             item {
                 if (task.comments.isEmpty()) {
                     NexaCard {
@@ -214,12 +264,15 @@ internal fun TaskDetailsScreen(
             }
 
             items(task.comments) { comment ->
+                val author = comment.substringBefore(": ", "")
+                val body = if (author.isEmpty()) comment else comment.substringAfter(": ")
                 NexaCard {
-                    Text(
-                        comment,
-                        Modifier.padding(12.dp),
-                        color = Muted,
-                    )
+                    Column(Modifier.padding(12.dp)) {
+                        if (author.isNotEmpty()) {
+                            Text(author, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                        }
+                        Text(body, color = Muted)
+                    }
                 }
             }
 

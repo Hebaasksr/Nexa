@@ -1,5 +1,6 @@
 package com.nexa.app
 
+import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,11 +12,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+/**
+ * Project chat. Messages update live from Firestore; an attachment is uploaded to
+ * Cloud Storage and linked to the message (M3A: ChatMessage.attachmentFileId).
+ */
 @Composable
 internal fun ProjectChatScreen(
     project: ProjectChannel,
@@ -23,14 +28,19 @@ internal fun ProjectChatScreen(
     memberCount: Int,
     onBack: () -> Unit,
     onMembers: () -> Unit,
-    onSend: (String, String?) -> Unit,
+    onSend: (String, Uri?) -> Unit,
+    currentUserId: String = "",
+    onOpenAttachment: (String) -> Unit = {},
+    canPost: Boolean = true,
 ) {
     var draft by rememberSaveable(project.id) { mutableStateOf("") }
-    var attachment by rememberSaveable(project.id) { mutableStateOf<String?>(null) }
+    var attachment by rememberSaveable(project.id) { mutableStateOf<Uri?>(null) }
+    var attachmentName by rememberSaveable(project.id) { mutableStateOf("") }
     val resolver = LocalContext.current.contentResolver
     val pickAttachment = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            attachment = runCatching {
+            attachment = uri
+            attachmentName = runCatching {
                 resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
                 }
@@ -43,7 +53,7 @@ internal fun ProjectChatScreen(
     }
 
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
-        NexaHeader(project.name, "Project chat · $memberCount members", onBack) {
+        NexaHeader(project.name, "Project chat · $memberCount ${if (memberCount == 1) "member" else "members"}", onBack) {
             TextButton(onClick = onMembers) { Text("Members", color = HeaderAccent) }
         }
         LazyColumn(
@@ -54,24 +64,30 @@ internal fun ProjectChatScreen(
         ) {
             if (messages.isEmpty()) item { Text("No messages yet. Start the conversation.", color = Muted) }
             items(messages) { message ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = if (message.isMine) Alignment.CenterEnd else Alignment.CenterStart) {
+                val mine = currentUserId.isNotEmpty() && message.senderId == currentUserId
+                Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
                     Surface(
                         modifier = Modifier.widthIn(max = 320.dp),
                         shape = CardShape,
-                        color = if (message.isMine) Purple else Panel,
-                        contentColor = if (message.isMine) Color.White else Navy,
+                        color = if (mine) Purple else Panel,
+                        contentColor = if (mine) Color.White else Navy,
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                "${if (message.isMine) "You" else message.author} · ${message.time}",
-                                color = if (message.isMine) Color.White else Aqua,
+                                "${if (mine) "You" else message.author} · ${message.time}",
+                                color = if (mine) Color.White else Aqua,
                                 style = MaterialTheme.typography.labelMedium,
                             )
                             if (message.body.isNotEmpty()) Text(message.body, style = MaterialTheme.typography.bodyMedium)
-                            message.attachment?.let {
-                                Surface(shape = CardShape, color = Panel) {
-                                    Text(it, Modifier.padding(8.dp), color = Aqua,
-                                        style = MaterialTheme.typography.labelLarge)
+                            message.attachment?.let { name ->
+                                val url = message.attachmentUrl
+                                Surface(
+                                    onClick = { if (url != null) onOpenAttachment(url) },
+                                    enabled = url != null,
+                                    shape = CardShape,
+                                    color = Panel,
+                                ) {
+                                    Text("📎 $name", Modifier.padding(8.dp), color = Aqua, style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
@@ -80,35 +96,47 @@ internal fun ProjectChatScreen(
             }
         }
         HorizontalDivider(color = Outline)
-        attachment?.let { file ->
+        if (attachment != null) {
             InputChip(
                 selected = false,
-                onClick = { attachment = null },
-                label = { Text("Remove $file", maxLines = 1) },
+                onClick = {
+                    attachment = null
+                    attachmentName = ""
+                },
+                label = { Text("Remove $attachmentName", maxLines = 1) },
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
         }
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = { pickAttachment.launch("*/*") }) { Text("Attach") }
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it },
-                label = { Text("Message") },
-                modifier = Modifier.weight(1f),
-                maxLines = 4,
+        if (!canPost) {
+            Text(
+                "Viewers can read the conversation but not post.",
+                Modifier.fillMaxWidth().padding(16.dp),
+                color = Muted,
             )
-            Button(
-                onClick = {
-                    onSend(draft, attachment)
-                    draft = ""
-                    attachment = null
-                },
-                enabled = draft.isNotBlank() || attachment != null,
-            ) { Text("Send") }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = { pickAttachment.launch("*/*") }) { Text("Attach") }
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text("Message") },
+                    modifier = Modifier.weight(1f),
+                    maxLines = 4,
+                )
+                Button(
+                    onClick = {
+                        onSend(draft, attachment)
+                        draft = ""
+                        attachment = null
+                        attachmentName = ""
+                    },
+                    enabled = draft.isNotBlank() || attachment != null,
+                ) { Text("Send") }
+            }
         }
     }
 }

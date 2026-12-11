@@ -22,6 +22,7 @@ internal fun ChatListScreen(
     messages: Map<String, List<ChatMessage>>,
     onBack: () -> Unit,
     onProjectClick: (ProjectChannel) -> Unit,
+    currentUserId: String = "",
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var newChatsOnly by rememberSaveable { mutableStateOf(false) }
@@ -85,7 +86,7 @@ internal fun ChatListScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(project.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                latest?.let { "${if (it.isMine) "You" else it.author}: ${it.body.ifBlank { it.attachment.orEmpty() }}" }
+                                latest?.let { "${if (it.senderId == currentUserId) "You" else it.author}: ${it.body.ifBlank { it.attachment.orEmpty() }}" }
                                     ?: "No messages yet",
                                 color = Muted,
                                 maxLines = 1,

@@ -47,7 +47,7 @@ internal fun TeamScreen(
     ) {
         NexaHeader(
             title = "Team",
-            subtitle = "Product team · ${members.size} members",
+            subtitle = "${members.size} ${if (members.size == 1) "person" else "people"} across ${projects.size} ${if (projects.size == 1) "project" else "projects"}",
             onBack = onBack,
             action = {
                 IconButton(
@@ -117,7 +117,7 @@ internal fun TeamScreen(
                 }
             }
 
-            items(visible, key = { it.name }) { member ->
+            items(visible, key = { it.userId.ifBlank { it.name } }) { member ->
                 NexaCard {
                     Row(
                         modifier = Modifier
@@ -142,9 +142,11 @@ internal fun TeamScreen(
                                 style = MaterialTheme.typography.bodySmall,
                             )
 
-                            val statusColor = when (member.status) {
-                                "Online" -> Color(0xFF146A4D)
-                                "Away" -> Color(0xFF8C4214)
+                            val statusColor = when {
+                                member.status.contains("Owner") -> Color(0xFF5A31F4)
+                                member.status.contains("Admin") -> Color(0xFF146A4D)
+                                member.status == "Online" -> Color(0xFF146A4D)
+                                member.status == "Away" -> Color(0xFF8C4214)
                                 else -> Muted
                             }
 
@@ -155,7 +157,7 @@ internal fun TeamScreen(
                             )
                         }
 
-                        projects.firstOrNull()?.let { project ->
+                        (projects.firstOrNull { it.id in member.projectIds } ?: projects.firstOrNull())?.let { project ->
                             TextButton(onClick = { onProjectChat(project) }) {
                                 Text("Chat")
                             }
@@ -175,7 +177,7 @@ internal fun TeamScreen(
 
                 items(
                     items = invitations,
-                    key = { it.projectId + ":" + it.email },
+                    key = { it.id.ifBlank { it.projectId + ":" + it.email } },
                 ) { invitation ->
                     val projectName = projects
                         .firstOrNull { it.id == invitation.projectId }

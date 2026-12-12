@@ -145,7 +145,6 @@ data class DashboardUiState(
     val userRole: String = "Team Leader",
     val greeting: String = "Good morning 👋",
     val dateString: String = LocalDate.now().format(dashboardDateFormatter),
-    val searchQuery: String = "",
     val hasUnreadNotifications: Boolean = true,
     val activeProjectsCount: Int = 3,
     val myTasksCount: Int = 5,
@@ -216,30 +215,19 @@ fun HomeRoute(
     onTabSelected: (Int) -> Unit = {},
     onOpenSearch: (() -> Unit)? = null
 ) {
-    var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
-    val filteredProjects = remember(projects, searchQuery) {
-        if (searchQuery.isBlank()) {
-            projects
-        } else {
-            projects.filter {
-                it.title.contains(searchQuery, ignoreCase = true) ||
-                        it.category.contains(searchQuery, ignoreCase = true)
-            }
-        }
-    }
+
 
     val uiState = DashboardUiState(
         userName = userName,
         userRole = userRole,
         greeting = currentGreeting(),
-        searchQuery = searchQuery,
         hasUnreadNotifications = hasUnreadNotifications,
         activeProjectsCount = activeProjectsCount,
         myTasksCount = openTasksCount,
         dueSoonCount = dueSoonCount,
-        projects = filteredProjects,
+        projects = projects,
         dueTodayTasksCount = dueTodayCount,
         isLoading = isLoading,
         errorMessage = errorMessage,
@@ -248,7 +236,6 @@ fun HomeRoute(
 
     HomeScreen(
         uiState = uiState,
-        onSearchQueryChange = { searchQuery = it },
         onTabSelected = { tab ->
             if (tab == 0) selectedTab = tab
             onTabSelected(tab)
@@ -290,6 +277,7 @@ fun HomeScreen(
         userName = userName,
         userRole = userRole,
         projects = projects,
+
         activeProjectsCount = activeProjectsCount,
         openTasksCount = openTasksCount,
         dueSoonCount = dueSoonCount,
@@ -310,7 +298,6 @@ fun HomeScreen(
 @Composable
 fun HomeScreen(
     uiState: DashboardUiState,
-    onSearchQueryChange: (String) -> Unit,
     onTabSelected: (Int) -> Unit,
     onProjectClick: (String) -> Unit,
     onViewAllProjectsClick: () -> Unit,
@@ -504,14 +491,7 @@ fun HomeScreen(
 
                         uiState.projects.isEmpty() -> {
                             DashboardEmptyProjectsCard(
-                                isSearchActive = uiState.searchQuery.isNotBlank(),
-                                onActionClick = {
-                                    if (uiState.searchQuery.isNotBlank()) {
-                                        onSearchQueryChange("")
-                                    } else {
-                                        onViewAllProjectsClick()
-                                    }
-                                }
+                                onActionClick = onViewAllProjectsClick
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                         }
@@ -581,7 +561,6 @@ fun HomeScreen(
 
 @Composable
 private fun DashboardEmptyProjectsCard(
-    isSearchActive: Boolean,
     onActionClick: () -> Unit
 ) {
     Card(
@@ -611,20 +590,14 @@ private fun DashboardEmptyProjectsCard(
             }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = stringResource(
-                    if (isSearchActive) R.string.dashboard_empty_search_title
-                    else R.string.dashboard_empty_projects_title
-                ),
+                text = stringResource(R.string.dashboard_empty_projects_title),
                 color = SlateDark,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = stringResource(
-                    if (isSearchActive) R.string.dashboard_empty_search_desc
-                    else R.string.dashboard_empty_projects_desc
-                ),
+                text = stringResource(R.string.dashboard_empty_projects_desc),
                 color = SlateMuted,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
@@ -632,10 +605,7 @@ private fun DashboardEmptyProjectsCard(
             Spacer(modifier = Modifier.height(12.dp))
             TextButton(onClick = onActionClick) {
                 Text(
-                    text = stringResource(
-                        if (isSearchActive) R.string.dashboard_clear_search
-                        else R.string.dashboard_browse_projects
-                    ),
+                    text = stringResource(R.string.dashboard_browse_projects),
                     color = PrimaryPurple,
                     fontWeight = FontWeight.Bold
                 )

@@ -27,6 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -35,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,17 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-private val DarkSurface = Color(0xFF191C3B)
-private val LightBodyBg = Color(0xFFF7F8FC)
-private val SlateTitle = Color(0xFF1E293B)
-private val SlateDark = Color(0xFF0F172A)
-private val SlateMuted = Color(0xFF64748B)
-private val BorderFocused = Color(0xFFCBD5E1)
-private val BorderUnfocused = Color(0xFFE2E8F0)
-private val SoftPurpleBg = Color(0xFFF1EBFF)
-private val ErrorBg = Color(0xFFFEF2F2)
-private val ErrorText = Color(0xFFDC2626)
 
 private val searchDueFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
@@ -146,6 +135,7 @@ fun SearchRoute(
     files: List<ProjectFile> = emptyList(),
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    selectedTab: Int = 0,
     onCreateTaskClick: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onCancelClick: () -> Unit = {},
@@ -157,7 +147,6 @@ fun SearchRoute(
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryName by rememberSaveable { mutableStateOf(SearchCategory.ALL.name) }
-    var currentTab by rememberSaveable { mutableIntStateOf(0) }
 
     val selectedCategory = SearchCategory.valueOf(selectedCategoryName)
     val trimmedQuery = searchQuery.trim()
@@ -181,7 +170,7 @@ fun SearchRoute(
                     projectName = task.project.ifBlank { generalProjectLabel },
                     statusText = if (isDone) doneLabel else openLabel,
                     statusBgColor = if (isDone) Color(0xFFE5F9F0) else Color(0xFFE5F7FF),
-                    statusTextColor = if (isDone) Color(0xFF00B862) else Color(0xFF0096C7),
+                    statusTextColor = if (isDone) Color(0xFF00B862) else Aqua,
                     dueDateText = task.due.format(searchDueFormatter),
                     dueDateBgColor = Color(0xFFFFF3E0),
                     dueDateTextColor = Color(0xFFE65100)
@@ -232,10 +221,10 @@ fun SearchRoute(
         fileResults = filteredFiles,
         isLoading = isLoading,
         errorMessage = errorMessage,
-        selectedTab = currentTab
+        selectedTab = selectedTab
     )
 
-    SearchContent(
+    SearchScreen(
         uiState = uiState,
         onSearchQueryChange = { searchQuery = it },
         onClearQueryClick = { searchQuery = "" },
@@ -245,10 +234,7 @@ fun SearchRoute(
         onTaskClick = onNavigateToTaskDetails,
         onProjectClick = onNavigateToProject,
         onFileClick = onNavigateToFileDetails,
-        onTabSelected = { tab ->
-            currentTab = tab
-            onTabSelected(tab)
-        },
+        onTabSelected = onTabSelected,
         onCreateTaskClick = onCreateTaskClick,
         modifier = modifier
     )
@@ -256,35 +242,6 @@ fun SearchRoute(
 
 @Composable
 fun SearchScreen(
-    tasks: List<NexaTask> = emptyList(),
-    projects: List<ProjectChannel> = emptyList(),
-    files: List<ProjectFile> = emptyList(),
-    onCreateTaskClick: () -> Unit = {},
-    onBackClick: () -> Unit = {},
-    onCancelClick: () -> Unit = {},
-    onNavigateToTaskDetails: (String) -> Unit = {},
-    onNavigateToProject: (String) -> Unit = {},
-    onNavigateToFileDetails: (String) -> Unit = {},
-    onTabSelected: (Int) -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    SearchRoute(
-        tasks = tasks,
-        projects = projects,
-        files = files,
-        onCreateTaskClick = onCreateTaskClick,
-        onBackClick = onBackClick,
-        onCancelClick = onCancelClick,
-        onNavigateToTaskDetails = onNavigateToTaskDetails,
-        onNavigateToProject = onNavigateToProject,
-        onNavigateToFileDetails = onNavigateToFileDetails,
-        onTabSelected = onTabSelected,
-        modifier = modifier
-    )
-}
-
-@Composable
-fun SearchContent(
     uiState: SearchUiState,
     onSearchQueryChange: (String) -> Unit,
     onClearQueryClick: () -> Unit,
@@ -298,6 +255,8 @@ fun SearchContent(
     onCreateTaskClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Scaffold(
         containerColor = DarkBackground,
         bottomBar = {
@@ -320,7 +279,7 @@ fun SearchContent(
             )
 
             Surface(
-                color = LightBodyBg,
+                color = colors.background,
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -333,7 +292,7 @@ fun SearchContent(
                     if (!uiState.errorMessage.isNullOrBlank()) {
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = ErrorBg),
+                            colors = CardDefaults.cardColors(containerColor = colors.errorContainer),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp)
@@ -345,13 +304,13 @@ fun SearchContent(
                                 Icon(
                                     imageVector = Icons.Outlined.ErrorOutline,
                                     contentDescription = stringResource(R.string.cd_error_icon),
-                                    tint = ErrorText,
+                                    tint = colors.error,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = uiState.errorMessage,
-                                    color = ErrorText,
+                                    color = colors.error,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -361,7 +320,7 @@ fun SearchContent(
 
                     Text(
                         text = stringResource(R.string.search_global_label),
-                        color = SlateTitle,
+                        color = colors.onBackground,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -373,7 +332,7 @@ fun SearchContent(
                         placeholder = {
                             Text(
                                 text = stringResource(R.string.search_placeholder),
-                                color = SlateMuted,
+                                color = colors.onSurfaceVariant,
                                 fontSize = 14.sp
                             )
                         },
@@ -384,7 +343,7 @@ fun SearchContent(
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = stringResource(R.string.cd_clear_search),
-                                        tint = SlateMuted,
+                                        tint = colors.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -393,12 +352,12 @@ fun SearchContent(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            focusedBorderColor = BorderFocused,
-                            unfocusedBorderColor = BorderUnfocused,
-                            focusedTextColor = SlateDark,
-                            unfocusedTextColor = SlateDark
+                            focusedContainerColor = colors.surface,
+                            unfocusedContainerColor = colors.surface,
+                            focusedBorderColor = colors.primary,
+                            unfocusedBorderColor = colors.outline,
+                            focusedTextColor = colors.onSurface,
+                            unfocusedTextColor = colors.onSurface
                         )
                     )
 
@@ -419,7 +378,7 @@ fun SearchContent(
                                     .fillMaxWidth()
                                     .padding(vertical = 40.dp)
                             ) {
-                                CircularProgressIndicator(color = PrimaryPurple)
+                                CircularProgressIndicator(color = colors.primary)
                             }
                         }
 
@@ -451,7 +410,7 @@ fun SearchContent(
                                         uiState.searchQuery.trim()
                                     )
                                 },
-                                color = SlateMuted,
+                                color = colors.onSurfaceVariant,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -507,7 +466,7 @@ fun SearchContent(
                                             R.string.search_projects_empty,
                                             uiState.searchQuery.trim()
                                         ),
-                                        color = SlateMuted,
+                                        color = colors.onSurfaceVariant,
                                         fontSize = 14.sp,
                                         lineHeight = 20.sp
                                     )
@@ -536,9 +495,11 @@ private fun SearchEmptyCard(
     title: String,
     description: String
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -552,26 +513,26 @@ private fun SearchEmptyCard(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(52.dp)
-                    .background(SoftPurpleBg, CircleShape)
+                    .background(colors.primaryContainer, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Search,
                     contentDescription = stringResource(R.string.cd_empty_search),
-                    tint = PrimaryPurple,
+                    tint = colors.primary,
                     modifier = Modifier.size(26.dp)
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = title,
-                color = SlateDark,
+                color = colors.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = description,
-                color = SlateMuted,
+                color = colors.onSurfaceVariant,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
@@ -584,6 +545,8 @@ private fun SearchHeader(
     onBackClick: () -> Unit,
     onCancelClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -599,12 +562,12 @@ private fun SearchHeader(
                 onClick = onBackClick,
                 modifier = Modifier
                     .size(42.dp)
-                    .background(DarkSurface, CircleShape)
+                    .background(SurfaceDark, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Default.ChevronLeft,
                     contentDescription = stringResource(R.string.cd_back),
-                    tint = Color.White,
+                    tint = colors.onPrimary,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -612,7 +575,7 @@ private fun SearchHeader(
             TextButton(onClick = onCancelClick) {
                 Text(
                     text = stringResource(R.string.search_cancel),
-                    color = Color.White,
+                    color = colors.onPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -623,7 +586,7 @@ private fun SearchHeader(
 
         Text(
             text = stringResource(R.string.search_title),
-            color = Color.White,
+            color = colors.onPrimary,
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold
         )
@@ -632,7 +595,7 @@ private fun SearchHeader(
 
         Text(
             text = stringResource(R.string.search_subtitle),
-            color = TextMuted,
+            color = HeaderMuted,
             fontSize = 14.sp
         )
 
@@ -645,6 +608,7 @@ private fun SearchCategoryTabs(
     selectedCategory: SearchCategory,
     onCategorySelected: (SearchCategory) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val categories = listOf(
         SearchCategory.ALL to stringResource(R.string.search_category_all),
         SearchCategory.PROJECTS to stringResource(R.string.search_category_projects),
@@ -653,7 +617,7 @@ private fun SearchCategoryTabs(
     )
 
     Surface(
-        color = Color.White,
+        color = colors.surface,
         shape = RoundedCornerShape(24.dp),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
@@ -671,13 +635,13 @@ private fun SearchCategoryTabs(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(if (isSelected) PrimaryPurple else Color.Transparent)
+                        .background(if (isSelected) colors.primary else Color.Transparent)
                         .clickable { onCategorySelected(category) }
                         .padding(vertical = 10.dp)
                 ) {
                     Text(
                         text = label,
-                        color = if (isSelected) Color.White else SlateMuted,
+                        color = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )
@@ -691,7 +655,7 @@ private fun SearchCategoryTabs(
 private fun SectionHeading(title: String) {
     Text(
         text = title,
-        color = SlateDark,
+        color = MaterialTheme.colorScheme.onBackground,
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold
     )
@@ -704,10 +668,12 @@ fun TaskResultCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -717,8 +683,8 @@ fun TaskResultCard(
                 .padding(18.dp)
         ) {
             Text(
-                text = buildHighlightedText(task.title, query, PrimaryPurple),
-                color = SlateDark,
+                text = buildHighlightedText(task.title, query, colors.primary),
+                color = colors.onSurface,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -727,7 +693,7 @@ fun TaskResultCard(
 
             Text(
                 text = task.projectName,
-                color = SlateMuted,
+                color = colors.onSurfaceVariant,
                 fontSize = 13.sp
             )
 
@@ -753,7 +719,7 @@ fun TaskResultCard(
 
             Text(
                 text = stringResource(R.string.search_view_task_details),
-                color = PrimaryPurple,
+                color = colors.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -768,10 +734,12 @@ fun ProjectResultCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -781,8 +749,8 @@ fun ProjectResultCard(
                 .padding(18.dp)
         ) {
             Text(
-                text = buildHighlightedText(project.name, query, PrimaryPurple),
-                color = SlateDark,
+                text = buildHighlightedText(project.name, query, colors.primary),
+                color = colors.onSurface,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -791,7 +759,7 @@ fun ProjectResultCard(
 
             Text(
                 text = project.teamName,
-                color = SlateMuted,
+                color = colors.onSurfaceVariant,
                 fontSize = 13.sp
             )
 
@@ -799,15 +767,15 @@ fun ProjectResultCard(
 
             ResultBadge(
                 text = project.statusText,
-                bgColor = SoftPurpleBg,
-                textColor = PrimaryPurple
+                bgColor = colors.primaryContainer,
+                textColor = colors.primary
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
                 text = stringResource(R.string.search_view_project_details),
-                color = PrimaryPurple,
+                color = colors.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -842,10 +810,12 @@ fun FileResultCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -855,8 +825,8 @@ fun FileResultCard(
                 .padding(18.dp)
         ) {
             Text(
-                text = buildHighlightedText(file.fileName, query, PrimaryPurple),
-                color = SlateDark,
+                text = buildHighlightedText(file.fileName, query, colors.primary),
+                color = colors.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -868,7 +838,7 @@ fun FileResultCard(
                     if (file.hasDownloadLink) R.string.search_file_tap_open
                     else R.string.search_file_no_link
                 ),
-                color = SlateMuted,
+                color = colors.onSurfaceVariant,
                 fontSize = 13.sp,
                 lineHeight = 18.sp
             )
@@ -879,7 +849,7 @@ fun FileResultCard(
 @Preview(showBackground = true)
 @Composable
 fun SearchScreenPreview() {
-    Project_M3Theme {
+    NexaTheme {
         SearchRoute()
     }
 }

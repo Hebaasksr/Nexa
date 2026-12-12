@@ -42,17 +42,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +60,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,17 +74,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val DarkSurface = Color(0xFF191C3B)
-private val LightBodyBg = Color(0xFFF7F8FC)
-private val SlateTitle = Color(0xFF1E293B)
-private val SlateDark = Color(0xFF0F172A)
-private val SlateMuted = Color(0xFF64748B)
-private val PlaceholderGray = Color(0xFF8F9BB3)
-private val SoftBorder = Color(0xFFE2E8F0)
-private val SoftPurpleBg = Color(0xFFF1EBFF)
 private val DueSoonOrange = Color(0xFFE07A5F)
-private val ErrorBg = Color(0xFFFEF2F2)
-private val ErrorText = Color(0xFFDC2626)
 
 private val dashboardDateFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
@@ -103,7 +89,8 @@ private fun currentGreeting(time: LocalTime = LocalTime.now()): String = when (t
 data class ProjectItem(
     val id: String,
     val title: String,
-    val category: String,
+    val teamName: String,
+    val taskCount: Int,
     val icon: ImageVector,
     val statusText: String,
     val statusBgColor: Color,
@@ -115,10 +102,10 @@ data class ProjectItem(
 fun ProjectChannel.toProjectItem(taskCount: Int): ProjectItem {
     val (background, foreground, accent) = when (status) {
         "Completed" -> Triple(Color(0xFFE5F9F0), Color(0xFF00B862), Color(0xFF00B862))
-        "Near Done" -> Triple(SoftPurpleBg, Color(0xFF6C47FF), Color(0xFF6C47FF))
-        "In Progress" -> Triple(Color(0xFFE5F7FF), Color(0xFF0096C7), Color(0xFF00BFCB))
-        "Archived" -> Triple(Color(0xFFF1F5F9), SlateMuted, Color(0xFF94A3B8))
-        else -> Triple(Color(0xFFE5F9F0), Color(0xFF00B862), Color(0xFF6C47FF))
+        "Near Done" -> Triple(Color(0xFFECE4FF), Purple, Purple)
+        "In Progress" -> Triple(Color(0xFFE5F7FF), Aqua, AccentCyan)
+        "Archived" -> Triple(Sheet, Muted, Muted)
+        else -> Triple(Color(0xFFE5F9F0), Color(0xFF00B862), Purple)
     }
     val icon = when {
         name.contains("Mobile", ignoreCase = true) || name.contains("App", ignoreCase = true) ->
@@ -130,82 +117,47 @@ fun ProjectChannel.toProjectItem(taskCount: Int): ProjectItem {
     return ProjectItem(
         id = id,
         title = name,
-        category = "$teamName · $taskCount ${if (taskCount == 1) "task" else "tasks"}",
+        teamName = teamName,
+        taskCount = taskCount,
         icon = icon,
         statusText = status,
         statusBgColor = background,
         statusTextColor = foreground,
         progress = progress.coerceIn(0, 100) / 100f,
-        accentColor = accent,
+        accentColor = accent
     )
 }
 
 data class DashboardUiState(
-    val userName: String = "Munirah Hassan",
-    val userRole: String = "Team Leader",
-    val greeting: String = "Good morning 👋",
+    val userName: String = "",
+    val userRole: String = "",
+    val greeting: String = "",
     val dateString: String = LocalDate.now().format(dashboardDateFormatter),
-    val hasUnreadNotifications: Boolean = true,
-    val activeProjectsCount: Int = 3,
-    val myTasksCount: Int = 5,
-    val dueSoonCount: Int = 2,
-    val projects: List<ProjectItem> = defaultSampleProjects(),
-    val dueTodayTasksCount: Int = 2,
+    val hasUnreadNotifications: Boolean = false,
+    val activeProjectsCount: Int = 0,
+    val myTasksCount: Int = 0,
+    val dueSoonCount: Int = 0,
+    val projects: List<ProjectItem> = emptyList(),
+    val dueTodayTasksCount: Int = 0,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val selectedTab: Int = 0
 )
 
-private fun defaultSampleProjects(): List<ProjectItem> = listOf(
-    ProjectItem(
-        id = "redesign",
-        title = "Mobile App Redesign",
-        category = "UI/UX Design · Team Project",
-        icon = Icons.Outlined.Smartphone,
-        statusText = "Active",
-        statusBgColor = Color(0xFFE5F9F0),
-        statusTextColor = Color(0xFF00B862),
-        progress = 0.60f,
-        accentColor = Color(0xFF6C47FF)
-    ),
-    ProjectItem(
-        id = "website",
-        title = "Website Development",
-        category = "Frontend · Personal",
-        icon = Icons.Outlined.Laptop,
-        statusText = "In Progress",
-        statusBgColor = Color(0xFFE5F7FF),
-        statusTextColor = Color(0xFF0096C7),
-        progress = 0.35f,
-        accentColor = Color(0xFF00E5FF)
-    ),
-    ProjectItem(
-        id = "research",
-        title = "Research Platform",
-        category = "Research · Group Project",
-        icon = Icons.Outlined.Science,
-        statusText = "Near Done",
-        statusBgColor = SoftPurpleBg,
-        statusTextColor = Color(0xFF6C47FF),
-        progress = 0.80f,
-        accentColor = Color(0xFF6C47FF)
-    )
-)
-
-/** Stateful Route: owns UI state and connects ViewModel data to the stateless HomeScreen (UDF). */
 @Composable
 fun HomeRoute(
     modifier: Modifier = Modifier,
-    userName: String = "Munirah Hassan",
-    userRole: String = "Team Leader",
-    projects: List<ProjectItem> = defaultSampleProjects(),
+    userName: String = "",
+    userRole: String = "",
+    projects: List<ProjectItem> = emptyList(),
     activeProjectsCount: Int = projects.size,
-    openTasksCount: Int = 5,
-    dueSoonCount: Int = 2,
-    dueTodayCount: Int = 2,
-    hasUnreadNotifications: Boolean = true,
+    openTasksCount: Int = 0,
+    dueSoonCount: Int = 0,
+    dueTodayCount: Int = 0,
+    hasUnreadNotifications: Boolean = false,
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    selectedTab: Int = 0,
     onNavigateToProjectDetails: (String) -> Unit = {},
     onNavigateToViewAllProjects: () -> Unit = {},
     onNavigateToCreateTask: () -> Unit = {},
@@ -215,10 +167,6 @@ fun HomeRoute(
     onTabSelected: (Int) -> Unit = {},
     onOpenSearch: (() -> Unit)? = null
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-
-
-
     val uiState = DashboardUiState(
         userName = userName,
         userRole = userRole,
@@ -236,10 +184,7 @@ fun HomeRoute(
 
     HomeScreen(
         uiState = uiState,
-        onTabSelected = { tab ->
-            if (tab == 0) selectedTab = tab
-            onTabSelected(tab)
-        },
+        onTabSelected = onTabSelected,
         onProjectClick = onNavigateToProjectDetails,
         onViewAllProjectsClick = onNavigateToViewAllProjects,
         onCreateTaskClick = onNavigateToCreateTask,
@@ -251,50 +196,6 @@ fun HomeRoute(
     )
 }
 
-/** Compatibility entry point for MainActivity and navigation callers. */
-@Composable
-fun HomeScreen(
-    modifier: Modifier = Modifier,
-    userName: String = "Munirah Hassan",
-    userRole: String = "Team Leader",
-    projects: List<ProjectItem> = defaultSampleProjects(),
-    activeProjectsCount: Int = projects.size,
-    openTasksCount: Int = 5,
-    dueSoonCount: Int = 2,
-    dueTodayCount: Int = 2,
-    hasUnreadNotifications: Boolean = true,
-    onNavigateToProjectDetails: (String) -> Unit = {},
-    onNavigateToViewAllProjects: () -> Unit = {},
-    onNavigateToCreateTask: () -> Unit = {},
-    onNavigateToNotifications: () -> Unit = {},
-    onNavigateToMessages: () -> Unit = {},
-    onNavigateToReviewTasks: () -> Unit = {},
-    onTabSelected: (Int) -> Unit = {},
-    onOpenSearch: (() -> Unit)? = null
-) {
-    HomeRoute(
-        modifier = modifier,
-        userName = userName,
-        userRole = userRole,
-        projects = projects,
-
-        activeProjectsCount = activeProjectsCount,
-        openTasksCount = openTasksCount,
-        dueSoonCount = dueSoonCount,
-        dueTodayCount = dueTodayCount,
-        hasUnreadNotifications = hasUnreadNotifications,
-        onNavigateToProjectDetails = onNavigateToProjectDetails,
-        onNavigateToViewAllProjects = onNavigateToViewAllProjects,
-        onNavigateToCreateTask = onNavigateToCreateTask,
-        onNavigateToNotifications = onNavigateToNotifications,
-        onNavigateToMessages = onNavigateToMessages,
-        onNavigateToReviewTasks = onNavigateToReviewTasks,
-        onTabSelected = onTabSelected,
-        onOpenSearch = onOpenSearch
-    )
-}
-
-/** Stateless Dashboard Screen: renders DashboardUiState and emits user events upward. */
 @Composable
 fun HomeScreen(
     uiState: DashboardUiState,
@@ -308,6 +209,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenSearch: (() -> Unit)? = null
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Scaffold(
         containerColor = DarkBackground,
         bottomBar = {
@@ -331,7 +234,7 @@ fun HomeScreen(
             )
 
             Surface(
-                color = LightBodyBg,
+                color = colors.background,
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -344,7 +247,7 @@ fun HomeScreen(
                     if (!uiState.errorMessage.isNullOrBlank()) {
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = ErrorBg),
+                            colors = CardDefaults.cardColors(containerColor = colors.errorContainer),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp)
@@ -356,13 +259,13 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.ErrorOutline,
                                     contentDescription = stringResource(R.string.cd_error_icon),
-                                    tint = ErrorText,
+                                    tint = colors.error,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = uiState.errorMessage,
-                                    color = ErrorText,
+                                    color = colors.error,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -381,7 +284,7 @@ fun HomeScreen(
                                 .weight(1f)
                                 .height(52.dp),
                             shape = RoundedCornerShape(28.dp),
-                            color = Color.White,
+                            color = colors.surface,
                             shadowElevation = 2.dp
                         ) {
                             Row(
@@ -393,13 +296,13 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = stringResource(id = R.string.cd_search),
-                                    tint = PlaceholderGray,
+                                    tint = colors.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = stringResource(id = R.string.dashboard_search_placeholder),
-                                    color = PlaceholderGray,
+                                    color = colors.onSurfaceVariant,
                                     fontSize = 14.sp,
                                     maxLines = 1
                                 )
@@ -413,13 +316,13 @@ fun HomeScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(PrimaryPurple)
+                                .background(colors.primary)
                                 .clickable { onViewAllProjectsClick() }
                         ) {
                             Icon(
                                 imageVector = Icons.Default.GridView,
                                 contentDescription = stringResource(R.string.cd_grid_view),
-                                tint = Color.White,
+                                tint = colors.onPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -434,7 +337,7 @@ fun HomeScreen(
                         MetricCard(
                             count = uiState.activeProjectsCount.toString(),
                             label = stringResource(R.string.dashboard_metric_active_projects),
-                            accentColor = PrimaryPurple,
+                            accentColor = colors.primary,
                             modifier = Modifier.weight(1f)
                         )
                         MetricCard(
@@ -460,7 +363,7 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.dashboard_my_projects),
-                            color = SlateTitle,
+                            color = colors.onBackground,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -468,7 +371,7 @@ fun HomeScreen(
                         TextButton(onClick = onViewAllProjectsClick) {
                             Text(
                                 text = stringResource(R.string.dashboard_view_all),
-                                color = PrimaryPurple,
+                                color = colors.primary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -485,7 +388,7 @@ fun HomeScreen(
                                     .fillMaxWidth()
                                     .padding(vertical = 32.dp)
                             ) {
-                                CircularProgressIndicator(color = PrimaryPurple)
+                                CircularProgressIndicator(color = colors.primary)
                             }
                         }
 
@@ -511,8 +414,8 @@ fun HomeScreen(
 
                     Card(
                         onClick = onReviewTasksClick,
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = PrimaryPurple),
+                        shape = CardShape,
+                        colors = CardDefaults.cardColors(containerColor = colors.primary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -537,7 +440,7 @@ fun HomeScreen(
                                             uiState.dueTodayTasksCount
                                         )
                                     },
-                                    color = Color.White,
+                                    color = colors.onPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -545,8 +448,8 @@ fun HomeScreen(
 
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
-                                contentDescription = stringResource(R.string.cd_review_tasks),
-                                tint = Color.White,
+                                contentDescription = null,
+                                tint = colors.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -563,9 +466,11 @@ fun HomeScreen(
 private fun DashboardEmptyProjectsCard(
     onActionClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -579,26 +484,26 @@ private fun DashboardEmptyProjectsCard(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(48.dp)
-                    .background(SoftPurpleBg, CircleShape)
+                    .background(colors.primaryContainer, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.FolderOpen,
                     contentDescription = stringResource(R.string.cd_empty_projects),
-                    tint = PrimaryPurple,
+                    tint = colors.primary,
                     modifier = Modifier.size(24.dp)
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.dashboard_empty_projects_title),
-                color = SlateDark,
+                color = colors.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.dashboard_empty_projects_desc),
-                color = SlateMuted,
+                color = colors.onSurfaceVariant,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
@@ -606,7 +511,7 @@ private fun DashboardEmptyProjectsCard(
             TextButton(onClick = onActionClick) {
                 Text(
                     text = stringResource(R.string.dashboard_browse_projects),
-                    color = PrimaryPurple,
+                    color = colors.primary,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -620,6 +525,7 @@ private fun DashboardHeader(
     onNotificationsClick: () -> Unit,
     onMessagesClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val messagesDescription = stringResource(R.string.cd_messages)
 
     Column(
@@ -645,7 +551,7 @@ private fun DashboardHeader(
                         onClick = onNotificationsClick,
                         modifier = Modifier
                             .size(42.dp)
-                            .background(DarkSurface, CircleShape)
+                            .background(SurfaceDark, CircleShape)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Notifications,
@@ -669,14 +575,14 @@ private fun DashboardHeader(
                     onClick = onMessagesClick,
                     modifier = Modifier
                         .size(42.dp)
-                        .background(DarkSurface, CircleShape)
+                        .background(SurfaceDark, CircleShape)
                         .semantics { contentDescription = messagesDescription }
                 ) {
                     Canvas(modifier = Modifier.size(18.dp)) {
                         val w = size.width
                         val h = size.height
                         drawRoundRect(
-                            color = Color.LightGray,
+                            color = HeaderMuted,
                             topLeft = Offset.Zero,
                             size = Size(w, h * 0.82f),
                             cornerRadius = CornerRadius(w * 0.35f, h * 0.35f),
@@ -685,7 +591,7 @@ private fun DashboardHeader(
                         val dotRadius = 1.2.dp.toPx()
                         listOf(0.30f, 0.50f, 0.70f).forEach { xRatio ->
                             drawCircle(
-                                color = Color.LightGray,
+                                color = HeaderMuted,
                                 radius = dotRadius,
                                 center = Offset(w * xRatio, h * 0.41f)
                             )
@@ -706,25 +612,25 @@ private fun DashboardHeader(
                 ProfileAvatarImage()
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    Text(text = uiState.greeting, color = Color.LightGray, fontSize = 13.sp)
+                    Text(text = uiState.greeting, color = HeaderMuted, fontSize = 13.sp)
                     Text(
                         text = uiState.userName,
-                        color = Color.White,
+                        color = colors.onPrimary,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(text = uiState.userRole, color = TextMuted, fontSize = 13.sp)
+                    Text(text = uiState.userRole, color = TextMutedLabel, fontSize = 13.sp)
                 }
             }
 
             Box(
                 modifier = Modifier
-                    .background(DarkSurface, RoundedCornerShape(16.dp))
+                    .background(SurfaceDark, RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = uiState.dateString,
-                    color = Color(0xFFA8B1D0),
+                    color = HeaderMuted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -742,9 +648,11 @@ fun MetricCard(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.height(100.dp)
     ) {
@@ -770,7 +678,7 @@ fun MetricCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = label,
-                    color = SlateMuted,
+                    color = colors.onSurfaceVariant,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1
@@ -786,10 +694,17 @@ fun ProjectCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+    val tasksLabel = pluralStringResource(
+        id = R.plurals.dashboard_project_tasks,
+        count = project.taskCount,
+        project.taskCount
+    )
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -823,8 +738,8 @@ fun ProjectCard(
                         ) {
                             Icon(
                                 imageVector = project.icon,
-                                contentDescription = project.title,
-                                tint = SlateTitle,
+                                contentDescription = null,
+                                tint = colors.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -834,14 +749,18 @@ fun ProjectCard(
                         Column {
                             Text(
                                 text = project.title,
-                                color = SlateDark,
+                                color = colors.onSurface,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = project.category,
-                                color = SlateMuted,
+                                text = stringResource(
+                                    R.string.dashboard_project_subtitle,
+                                    project.teamName,
+                                    tasksLabel
+                                ),
+                                color = colors.onSurfaceVariant,
                                 fontSize = 12.sp
                             )
                         }
@@ -878,7 +797,7 @@ fun ProjectCard(
                     LinearProgressIndicator(
                         progress = { project.progress },
                         color = project.accentColor,
-                        trackColor = SoftBorder,
+                        trackColor = colors.outline,
                         strokeCap = StrokeCap.Round,
                         modifier = Modifier
                             .weight(1f)
@@ -911,7 +830,7 @@ fun ProfileAvatarImage(modifier: Modifier = Modifier) {
             .border(2.dp, AccentCyan, CircleShape)
             .padding(2.dp)
             .clip(CircleShape)
-            .background(DarkSurface)
+            .background(SurfaceDark)
             .semantics { contentDescription = avatarDescription }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -988,8 +907,10 @@ fun NexaBottomNavigationBar(
     onCreateTaskClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Surface(
-        color = Color.White,
+        color = colors.surface,
         tonalElevation = 8.dp,
         shadowElevation = 12.dp,
         modifier = modifier.fillMaxWidth()
@@ -1019,19 +940,19 @@ fun NexaBottomNavigationBar(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(PrimaryPurple)
+                    .background(colors.primary)
                     .clickable(onClick = onCreateTaskClick)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(R.string.nav_new),
-                        tint = Color.White,
+                        contentDescription = null,
+                        tint = colors.onPrimary,
                         modifier = Modifier.size(24.dp)
                     )
                     Text(
                         text = stringResource(R.string.nav_new),
-                        color = Color.White,
+                        color = colors.onPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1061,25 +982,28 @@ fun BottomNavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+    val itemColor = if (isSelected) colors.primary else colors.onSurfaceVariant
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) SoftPurpleBg else Color.Transparent)
+            .background(if (isSelected) colors.primaryContainer else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
-                tint = if (isSelected) PrimaryPurple else Color(0xFF94A3B8),
+                contentDescription = null,
+                tint = itemColor,
                 modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
-                color = if (isSelected) PrimaryPurple else Color(0xFF94A3B8),
+                color = itemColor,
                 fontSize = 11.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
             )
@@ -1090,7 +1014,7 @@ fun BottomNavItem(
 @Preview(showBackground = true)
 @Composable
 fun HomeScreenPreview() {
-    Project_M3Theme {
+    NexaTheme {
         HomeRoute()
     }
 }

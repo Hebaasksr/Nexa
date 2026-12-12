@@ -163,7 +163,7 @@ private fun NexaApp(
             }
 
             composable(AppRoutes.HOME) {
-                HomeScreen(
+                HomeRoute(
                     userName = userName,
                     userRole = user?.role.orEmpty(),
                     projects = activeProjects.map { it.toProjectItem(tasksForProject(it, tasks).size) },
@@ -375,7 +375,7 @@ private fun NexaApp(
 
 
             composable(AppRoutes.CALENDAR) {
-                CalendarScreen(
+                CalendarRoute(
                     tasks = tasks,
                     hasUnreadNotifications = hasUnread,
                     onTaskClick = { taskId ->
@@ -393,7 +393,7 @@ private fun NexaApp(
             }
 
             composable(AppRoutes.SEARCH) {
-                SearchScreen(
+                SearchRoute(
                     tasks = tasks,
                     projects = projects,
                     files = state.files,
@@ -418,7 +418,7 @@ private fun NexaApp(
             }
 
             composable(AppRoutes.NOTIFICATIONS) {
-                NotificationsScreen(
+                NotificationsRoute(
                     notifications = notifications,
                     onCreateTaskClick = onNew,
                     onBackClick = {

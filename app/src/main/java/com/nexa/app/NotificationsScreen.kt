@@ -29,18 +29,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,31 +45,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val DarkSurface = Color(0xFF191C3B)
-private val LightBodyBg = Color(0xFFF7F8FC)
-private val SlateDark = Color(0xFF0F172A)
-private val SlateBody = Color(0xFF334155)
-private val SlateMuted = Color(0xFF64748B)
-private val SoftPurpleBg = Color(0xFFF1EBFF)
-private val ErrorBg = Color(0xFFFEF2F2)
-private val ErrorText = Color(0xFFDC2626)
-
 data class NotificationsUiState(
     val unreadCount: Int = 0,
-    val workspaceName: String = "Product workspace",
+    val workspaceName: String = "",
     val todayNotifications: List<NotificationItem> = emptyList(),
     val earlierNotifications: List<NotificationItem> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val selectedTab: Int = 4
+    val selectedTab: Int = 0
 )
 
 @Composable
 fun NotificationsRoute(
     notifications: List<NotificationItem> = emptyList(),
-    workspaceName: String = "Product workspace",
+    workspaceName: String = "",
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    selectedTab: Int = 0,
     onBackClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onMarkAllAsRead: () -> Unit = {},
@@ -82,51 +70,26 @@ fun NotificationsRoute(
     onCreateTaskClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var currentTab by rememberSaveable { mutableIntStateOf(4) }
-
+    val resolvedWorkspaceName = workspaceName.ifBlank {
+        stringResource(R.string.notifications_default_workspace)
+    }
     val (unreadItems, readItems) = notifications.partition { it.isNew }
 
     val uiState = NotificationsUiState(
         unreadCount = unreadItems.size,
-        workspaceName = workspaceName,
+        workspaceName = resolvedWorkspaceName,
         todayNotifications = unreadItems,
         earlierNotifications = readItems,
         isLoading = isLoading,
         errorMessage = errorMessage,
-        selectedTab = currentTab
+        selectedTab = selectedTab
     )
 
-    NotificationsContent(
+    NotificationsScreen(
         uiState = uiState,
         onBackClick = onBackClick,
         onSettingsClick = onSettingsClick,
         onMarkAllAsReadClick = onMarkAllAsRead,
-        onNotificationClick = onNotificationClick,
-        onTabSelected = { tab ->
-            currentTab = tab
-            onTabSelected(tab)
-        },
-        onCreateTaskClick = onCreateTaskClick,
-        modifier = modifier
-    )
-}
-
-@Composable
-fun NotificationsScreen(
-    notifications: List<NotificationItem> = emptyList(),
-    onCreateTaskClick: () -> Unit = {},
-    onBackClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
-    onMarkAllAsRead: () -> Unit = {},
-    onNotificationClick: (NotificationItem) -> Unit = {},
-    onTabSelected: (Int) -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    NotificationsRoute(
-        notifications = notifications,
-        onBackClick = onBackClick,
-        onSettingsClick = onSettingsClick,
-        onMarkAllAsRead = onMarkAllAsRead,
         onNotificationClick = onNotificationClick,
         onTabSelected = onTabSelected,
         onCreateTaskClick = onCreateTaskClick,
@@ -135,7 +98,7 @@ fun NotificationsScreen(
 }
 
 @Composable
-fun NotificationsContent(
+fun NotificationsScreen(
     uiState: NotificationsUiState,
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -145,6 +108,8 @@ fun NotificationsContent(
     onCreateTaskClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Scaffold(
         containerColor = DarkBackground,
         bottomBar = {
@@ -169,7 +134,7 @@ fun NotificationsContent(
             )
 
             Surface(
-                color = LightBodyBg,
+                color = colors.background,
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -182,7 +147,7 @@ fun NotificationsContent(
                     if (!uiState.errorMessage.isNullOrBlank()) {
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = ErrorBg),
+                            colors = CardDefaults.cardColors(containerColor = colors.errorContainer),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp)
@@ -194,13 +159,13 @@ fun NotificationsContent(
                                 Icon(
                                     imageVector = Icons.Outlined.ErrorOutline,
                                     contentDescription = stringResource(R.string.cd_error_icon),
-                                    tint = ErrorText,
+                                    tint = colors.error,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = uiState.errorMessage,
-                                    color = ErrorText,
+                                    color = colors.error,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -216,7 +181,7 @@ fun NotificationsContent(
                                     .fillMaxWidth()
                                     .padding(vertical = 48.dp)
                             ) {
-                                CircularProgressIndicator(color = PrimaryPurple)
+                                CircularProgressIndicator(color = colors.primary)
                             }
                         }
 
@@ -233,7 +198,7 @@ fun NotificationsContent(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.notifications_today),
-                                        color = SlateDark,
+                                        color = colors.onBackground,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -242,7 +207,7 @@ fun NotificationsContent(
                                         TextButton(onClick = onMarkAllAsReadClick) {
                                             Text(
                                                 text = stringResource(R.string.notifications_mark_all_read),
-                                                color = PrimaryPurple,
+                                                color = colors.primary,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -266,7 +231,7 @@ fun NotificationsContent(
                             if (uiState.earlierNotifications.isNotEmpty()) {
                                 Text(
                                     text = stringResource(R.string.notifications_earlier),
-                                    color = SlateDark,
+                                    color = colors.onBackground,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -293,9 +258,11 @@ fun NotificationsContent(
 
 @Composable
 private fun NotificationsEmptyCard() {
+    val colors = MaterialTheme.colorScheme
+
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -309,26 +276,26 @@ private fun NotificationsEmptyCard() {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(52.dp)
-                    .background(SoftPurpleBg, CircleShape)
+                    .background(colors.primaryContainer, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.NotificationsNone,
                     contentDescription = stringResource(R.string.cd_empty_notifications),
-                    tint = PrimaryPurple,
+                    tint = colors.primary,
                     modifier = Modifier.size(26.dp)
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = stringResource(R.string.notifications_empty_title),
-                color = SlateDark,
+                color = colors.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.notifications_empty_desc),
-                color = SlateMuted,
+                color = colors.onSurfaceVariant,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
@@ -343,6 +310,8 @@ private fun NotificationsHeader(
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -358,12 +327,12 @@ private fun NotificationsHeader(
                 onClick = onBackClick,
                 modifier = Modifier
                     .size(42.dp)
-                    .background(DarkSurface, CircleShape)
+                    .background(SurfaceDark, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Default.ChevronLeft,
                     contentDescription = stringResource(R.string.cd_back),
-                    tint = Color.White,
+                    tint = colors.onPrimary,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -371,7 +340,7 @@ private fun NotificationsHeader(
             TextButton(onClick = onSettingsClick) {
                 Text(
                     text = stringResource(R.string.notifications_settings),
-                    color = Color.White,
+                    color = colors.onPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -382,7 +351,7 @@ private fun NotificationsHeader(
 
         Text(
             text = stringResource(R.string.notifications_title),
-            color = Color.White,
+            color = colors.onPrimary,
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold
         )
@@ -391,7 +360,7 @@ private fun NotificationsHeader(
 
         Text(
             text = stringResource(R.string.notifications_unread_summary, unreadCount, workspaceName),
-            color = TextMuted,
+            color = HeaderMuted,
             fontSize = 14.sp
         )
 
@@ -405,6 +374,7 @@ fun NotificationCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
     val icon: ImageVector = when (item.iconType) {
         NotificationIconType.TASK_ASSIGNED -> Icons.Default.CheckCircleOutline
         NotificationIconType.MENTION -> Icons.Default.AlternateEmail
@@ -415,8 +385,8 @@ fun NotificationCard(
 
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -436,8 +406,8 @@ fun NotificationCard(
                 ) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = item.title,
-                        tint = PrimaryPurple,
+                        contentDescription = null,
+                        tint = colors.primary,
                         modifier = Modifier.size(22.dp)
                     )
 
@@ -445,7 +415,7 @@ fun NotificationCard(
 
                     Text(
                         text = item.title,
-                        color = SlateDark,
+                        color = colors.onSurface,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -454,12 +424,12 @@ fun NotificationCard(
                 if (item.isNew) {
                     Box(
                         modifier = Modifier
-                            .background(SoftPurpleBg, RoundedCornerShape(12.dp))
+                            .background(colors.primaryContainer, RoundedCornerShape(12.dp))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.notifications_badge_new),
-                            color = PrimaryPurple,
+                            color = colors.primary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -471,7 +441,7 @@ fun NotificationCard(
 
             Text(
                 text = item.bodyText,
-                color = SlateBody,
+                color = colors.onSurface.copy(alpha = 0.8f),
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
@@ -480,7 +450,7 @@ fun NotificationCard(
 
             Text(
                 text = item.metadataText,
-                color = SlateMuted,
+                color = colors.onSurfaceVariant,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -491,7 +461,7 @@ fun NotificationCard(
 @Preview(showBackground = true)
 @Composable
 fun NotificationsScreenPreview() {
-    Project_M3Theme {
+    NexaTheme {
         NotificationsRoute()
     }
 }

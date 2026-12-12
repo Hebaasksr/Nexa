@@ -20,7 +20,11 @@
     <string name="dashboard_clear_search">Clear search</string>
     <string name="dashboard_browse_projects">Browse projects</string>
     <string name="dashboard_progress_percent">%1$d%%</string>
-
+    <plurals name="dashboard_project_tasks">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <string name="dashboard_project_subtitle">%1$s · %2$s</string>
     <!-- Bottom Navigation -->
     <string name="nav_home">Home</string>
     <string name="nav_tasks">Tasks</string>
@@ -51,7 +55,7 @@
     <string name="notifications_empty_desc">New task assignments, mentions, and deadline alerts will appear here.</string>
     <string name="cd_back">Back</string>
     <string name="cd_empty_notifications">No notifications</string>
-
+    <string name="notifications_default_workspace">Product workspace</string>
     <!-- Calendar Screen -->
     <string name="calendar_title">Calendar</string>
     <string name="calendar_mode_month">Month</string>

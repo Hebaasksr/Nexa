@@ -31,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,20 +58,19 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
-private val DarkSurface = Color(0xFF191C3B)
-private val LightBodyBg = Color(0xFFF7F8FC)
-private val SlateDark = Color(0xFF0F172A)
-private val SlateTitle = Color(0xFF1E293B)
-private val SlateMuted = Color(0xFF64748B)
-private val DividerGray = Color(0xFFE2E8F0)
-private val InactivePillText = Color(0xFFA8B1D0)
-private val SoftPurpleBg = Color(0xFFF1EBFF)
-private val ErrorBg = Color(0xFFFEF2F2)
-private val ErrorText = Color(0xFFDC2626)
+private val DaysOfWeekOrder = listOf(
+    DayOfWeek.SUNDAY,
+    DayOfWeek.MONDAY,
+    DayOfWeek.TUESDAY,
+    DayOfWeek.WEDNESDAY,
+    DayOfWeek.THURSDAY,
+    DayOfWeek.FRIDAY,
+    DayOfWeek.SATURDAY
+)
 
-private val DaysOfWeekLabels = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
 private val monthYearFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 private val fullDateFormatter: DateTimeFormatter =
@@ -152,7 +152,8 @@ private fun buildMonthGrid(
 
 private fun buildWeekGrid(
     selectedDate: LocalDate,
-    tasksByDate: Map<LocalDate, List<NexaTask>>
+    tasksByDate: Map<LocalDate, List<NexaTask>>,
+    primaryColor: Color
 ): List<CalendarDayModel?> {
     val daysFromSunday = selectedDate.dayOfWeek.value % 7
     val startOfWeek = selectedDate.minusDays(daysFromSunday.toLong())
@@ -162,7 +163,7 @@ private fun buildWeekGrid(
         val dotColor = when {
             dayTasks.isEmpty() -> null
             dayTasks.all { it.status == TaskStatus.Done } -> Color(0xFF00B862)
-            else -> PrimaryPurple
+            else -> primaryColor
         }
         CalendarDayModel(
             date = date,
@@ -176,7 +177,9 @@ private fun buildWeekGrid(
 private fun NexaTask.toCalendarEventItem(
     doneLabel: String,
     openLabel: String,
-    generalProjectLabel: String
+    generalProjectLabel: String,
+    primaryColor: Color,
+    primaryContainerColor: Color
 ): CalendarEventItem {
     val isDone = status == TaskStatus.Done
     val projectLabel = project.ifBlank { generalProjectLabel }
@@ -185,13 +188,13 @@ private fun NexaTask.toCalendarEventItem(
         title = title,
         subtitle = due.format(fullDateFormatter),
         projectTitle = projectLabel,
-        projectBgColor = if (isDone) Color(0xFFE5F9F0) else SoftPurpleBg,
-        projectTextColor = if (isDone) Color(0xFF00B862) else PrimaryPurple,
+        projectBgColor = if (isDone) Color(0xFFE5F9F0) else primaryContainerColor,
+        projectTextColor = if (isDone) Color(0xFF00B862) else primaryColor,
         badgeText = if (isDone) doneLabel else openLabel,
         badgeBgColor = if (isDone) Color(0xFFE5F9F0) else Color(0xFFE5F7FF),
-        badgeTextColor = if (isDone) Color(0xFF00B862) else Color(0xFF0096C7),
+        badgeTextColor = if (isDone) Color(0xFF00B862) else Aqua,
         iconEmoji = if (isDone) "✅" else "📌",
-        accentColor = if (isDone) Color(0xFF00B862) else PrimaryPurple
+        accentColor = if (isDone) Color(0xFF00B862) else primaryColor
     )
 }
 
@@ -201,6 +204,7 @@ fun CalendarRoute(
     hasUnreadNotifications: Boolean = false,
     isLoading: Boolean = false,
     errorMessage: String? = null,
+    selectedTab: Int = 3,
     onTaskClick: (String) -> Unit = {},
     onCreateTaskClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
@@ -208,12 +212,12 @@ fun CalendarRoute(
     onTabSelected: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
     val today = remember { LocalDate.now() }
     var selectedViewModeName by rememberSaveable { mutableStateOf(CalendarViewMode.MONTH.name) }
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     var displayedYear by rememberSaveable { mutableIntStateOf(today.year) }
     var displayedMonth by rememberSaveable { mutableIntStateOf(today.monthValue) }
-    var currentTab by rememberSaveable { mutableIntStateOf(3) }
 
     val selectedViewMode = CalendarViewMode.valueOf(selectedViewModeName)
     val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
@@ -221,10 +225,10 @@ fun CalendarRoute(
 
     val tasksByDate = remember(tasks) { tasks.groupBy { it.due } }
 
-    val daysGrid = remember(displayedYearMonth, selectedDate, selectedViewMode, tasksByDate) {
+    val daysGrid = remember(displayedYearMonth, selectedDate, selectedViewMode, tasksByDate, colors.primary) {
         when (selectedViewMode) {
             CalendarViewMode.MONTH -> buildMonthGrid(displayedYearMonth, selectedDate, tasksByDate)
-            CalendarViewMode.WEEK -> buildWeekGrid(selectedDate, tasksByDate)
+            CalendarViewMode.WEEK -> buildWeekGrid(selectedDate, tasksByDate, colors.primary)
             CalendarViewMode.DAY -> emptyList()
         }
     }
@@ -233,9 +237,23 @@ fun CalendarRoute(
     val openLabel = stringResource(R.string.calendar_status_open)
     val generalProjectLabel = stringResource(R.string.calendar_general_project)
 
-    val dayEvents = remember(tasksByDate, selectedDate, doneLabel, openLabel, generalProjectLabel) {
+    val dayEvents = remember(
+        tasksByDate,
+        selectedDate,
+        doneLabel,
+        openLabel,
+        generalProjectLabel,
+        colors.primary,
+        colors.primaryContainer
+    ) {
         tasksByDate[selectedDate].orEmpty().map {
-            it.toCalendarEventItem(doneLabel, openLabel, generalProjectLabel)
+            it.toCalendarEventItem(
+                doneLabel = doneLabel,
+                openLabel = openLabel,
+                generalProjectLabel = generalProjectLabel,
+                primaryColor = colors.primary,
+                primaryContainerColor = colors.primaryContainer
+            )
         }
     }
 
@@ -257,34 +275,69 @@ fun CalendarRoute(
         hasUnreadNotifications = hasUnreadNotifications,
         isLoading = isLoading,
         errorMessage = errorMessage,
-        selectedTab = currentTab
+        selectedTab = selectedTab
     )
 
-    CalendarContent(
+    CalendarScreen(
         uiState = uiState,
-        onViewModeSelected = { selectedViewModeName = it.name },
+        onViewModeSelected = { mode ->
+            selectedViewModeName = mode.name
+            if (mode != CalendarViewMode.MONTH) {
+                displayedYear = selectedDate.year
+                displayedMonth = selectedDate.monthValue
+            }
+        },
         onDaySelected = { date ->
             selectedEpochDay = date.toEpochDay()
             displayedYear = date.year
             displayedMonth = date.monthValue
         },
-        onPreviousMonthClick = {
-            val prev = displayedYearMonth.minusMonths(1)
-            displayedYear = prev.year
-            displayedMonth = prev.monthValue
+        onPreviousPeriodClick = {
+            when (selectedViewMode) {
+                CalendarViewMode.MONTH -> {
+                    val prev = displayedYearMonth.minusMonths(1)
+                    displayedYear = prev.year
+                    displayedMonth = prev.monthValue
+                }
+                CalendarViewMode.WEEK -> {
+                    val prev = selectedDate.minusWeeks(1)
+                    selectedEpochDay = prev.toEpochDay()
+                    displayedYear = prev.year
+                    displayedMonth = prev.monthValue
+                }
+                CalendarViewMode.DAY -> {
+                    val prev = selectedDate.minusDays(1)
+                    selectedEpochDay = prev.toEpochDay()
+                    displayedYear = prev.year
+                    displayedMonth = prev.monthValue
+                }
+            }
         },
-        onNextMonthClick = {
-            val next = displayedYearMonth.plusMonths(1)
-            displayedYear = next.year
-            displayedMonth = next.monthValue
+        onNextPeriodClick = {
+            when (selectedViewMode) {
+                CalendarViewMode.MONTH -> {
+                    val next = displayedYearMonth.plusMonths(1)
+                    displayedYear = next.year
+                    displayedMonth = next.monthValue
+                }
+                CalendarViewMode.WEEK -> {
+                    val next = selectedDate.plusWeeks(1)
+                    selectedEpochDay = next.toEpochDay()
+                    displayedYear = next.year
+                    displayedMonth = next.monthValue
+                }
+                CalendarViewMode.DAY -> {
+                    val next = selectedDate.plusDays(1)
+                    selectedEpochDay = next.toEpochDay()
+                    displayedYear = next.year
+                    displayedMonth = next.monthValue
+                }
+            }
         },
         onEventClick = onTaskClick,
         onReviewTasksClick = onReviewTasksClick,
         onNotificationsClick = onNotificationsClick,
-        onTabSelected = { tab ->
-            currentTab = tab
-            onTabSelected(tab)
-        },
+        onTabSelected = onTabSelected,
         onCreateTaskClick = onCreateTaskClick,
         modifier = modifier
     )
@@ -292,34 +345,11 @@ fun CalendarRoute(
 
 @Composable
 fun CalendarScreen(
-    tasks: List<NexaTask> = emptyList(),
-    hasUnreadNotifications: Boolean = false,
-    onTaskClick: (String) -> Unit = {},
-    onCreateTaskClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {},
-    onReviewTasksClick: () -> Unit = {},
-    onTabSelected: (Int) -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    CalendarRoute(
-        tasks = tasks,
-        hasUnreadNotifications = hasUnreadNotifications,
-        onTaskClick = onTaskClick,
-        onCreateTaskClick = onCreateTaskClick,
-        onNotificationsClick = onNotificationsClick,
-        onReviewTasksClick = onReviewTasksClick,
-        onTabSelected = onTabSelected,
-        modifier = modifier
-    )
-}
-
-@Composable
-fun CalendarContent(
     uiState: CalendarUiState,
     onViewModeSelected: (CalendarViewMode) -> Unit,
     onDaySelected: (LocalDate) -> Unit,
-    onPreviousMonthClick: () -> Unit,
-    onNextMonthClick: () -> Unit,
+    onPreviousPeriodClick: () -> Unit,
+    onNextPeriodClick: () -> Unit,
     onEventClick: (String) -> Unit,
     onReviewTasksClick: () -> Unit,
     onNotificationsClick: () -> Unit,
@@ -327,6 +357,8 @@ fun CalendarContent(
     onCreateTaskClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Scaffold(
         containerColor = DarkBackground,
         bottomBar = {
@@ -348,13 +380,13 @@ fun CalendarContent(
                 selectedViewMode = uiState.selectedViewMode,
                 hasUnreadNotifications = uiState.hasUnreadNotifications,
                 onViewModeSelected = onViewModeSelected,
-                onPreviousMonthClick = onPreviousMonthClick,
-                onNextMonthClick = onNextMonthClick,
+                onPreviousPeriodClick = onPreviousPeriodClick,
+                onNextPeriodClick = onNextPeriodClick,
                 onNotificationsClick = onNotificationsClick
             )
 
             Surface(
-                color = LightBodyBg,
+                color = colors.background,
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -367,7 +399,7 @@ fun CalendarContent(
                     if (!uiState.errorMessage.isNullOrBlank()) {
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = ErrorBg),
+                            colors = CardDefaults.cardColors(containerColor = colors.errorContainer),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp)
@@ -379,13 +411,13 @@ fun CalendarContent(
                                 Icon(
                                     imageVector = Icons.Outlined.ErrorOutline,
                                     contentDescription = stringResource(R.string.cd_error_icon),
-                                    tint = ErrorText,
+                                    tint = colors.error,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = uiState.errorMessage,
-                                    color = ErrorText,
+                                    color = colors.error,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -398,10 +430,12 @@ fun CalendarContent(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceAround
                         ) {
-                            DaysOfWeekLabels.forEach { dayName ->
+                            DaysOfWeekOrder.forEach { dayOfWeek ->
                                 Text(
-                                    text = dayName,
-                                    color = SlateMuted,
+                                    text = dayOfWeek
+                                        .getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+                                        .uppercase(Locale.ENGLISH),
+                                    color = colors.onSurfaceVariant,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,
@@ -438,7 +472,7 @@ fun CalendarContent(
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
-                        HorizontalDivider(color = DividerGray)
+                        HorizontalDivider(color = colors.outline)
                         Spacer(modifier = Modifier.height(20.dp))
                     }
 
@@ -453,7 +487,7 @@ fun CalendarContent(
                             } else {
                                 uiState.formattedSelectedDate
                             },
-                            color = SlateDark,
+                            color = colors.onBackground,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -463,7 +497,7 @@ fun CalendarContent(
                                 1 -> stringResource(R.string.calendar_events_one)
                                 else -> stringResource(R.string.calendar_events_many, uiState.events.size)
                             },
-                            color = PrimaryPurple,
+                            color = colors.primary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -479,7 +513,7 @@ fun CalendarContent(
                                     .fillMaxWidth()
                                     .padding(vertical = 32.dp)
                             ) {
-                                CircularProgressIndicator(color = PrimaryPurple)
+                                CircularProgressIndicator(color = colors.primary)
                             }
                         }
 
@@ -503,8 +537,8 @@ fun CalendarContent(
 
                     Card(
                         onClick = onReviewTasksClick,
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = PrimaryPurple),
+                        shape = CardShape,
+                        colors = CardDefaults.cardColors(containerColor = colors.primary),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -532,7 +566,7 @@ fun CalendarContent(
                                             uiState.dueTomorrowCount
                                         )
                                     },
-                                    color = Color.White,
+                                    color = colors.onPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -540,8 +574,8 @@ fun CalendarContent(
 
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
-                                contentDescription = stringResource(R.string.cd_review_tasks),
-                                tint = Color.White,
+                                contentDescription = null,
+                                tint = colors.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -556,9 +590,11 @@ fun CalendarContent(
 
 @Composable
 private fun CalendarEmptyCard() {
+    val colors = MaterialTheme.colorScheme
+
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -572,26 +608,26 @@ private fun CalendarEmptyCard() {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(48.dp)
-                    .background(SoftPurpleBg, CircleShape)
+                    .background(colors.primaryContainer, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.CalendarToday,
                     contentDescription = stringResource(R.string.cd_empty_calendar),
-                    tint = PrimaryPurple,
+                    tint = colors.primary,
                     modifier = Modifier.size(24.dp)
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.calendar_empty_title),
-                color = SlateDark,
+                color = colors.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.calendar_empty_desc),
-                color = SlateMuted,
+                color = colors.onSurfaceVariant,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
@@ -605,10 +641,12 @@ private fun CalendarHeader(
     selectedViewMode: CalendarViewMode,
     hasUnreadNotifications: Boolean,
     onViewModeSelected: (CalendarViewMode) -> Unit,
-    onPreviousMonthClick: () -> Unit,
-    onNextMonthClick: () -> Unit,
+    onPreviousPeriodClick: () -> Unit,
+    onNextPeriodClick: () -> Unit,
     onNotificationsClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -631,7 +669,7 @@ private fun CalendarHeader(
                     onClick = onNotificationsClick,
                     modifier = Modifier
                         .size(42.dp)
-                        .background(DarkSurface, CircleShape)
+                        .background(SurfaceDark, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Notifications,
@@ -662,43 +700,43 @@ private fun CalendarHeader(
             Column {
                 Text(
                     text = stringResource(R.string.calendar_title),
-                    color = Color.White,
+                    color = colors.onPrimary,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = monthYearString,
-                    color = TextMuted,
+                    color = HeaderMuted,
                     fontSize = 14.sp
                 )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(
-                    onClick = onPreviousMonthClick,
+                    onClick = onPreviousPeriodClick,
                     modifier = Modifier
                         .size(36.dp)
-                        .background(DarkSurface, CircleShape)
+                        .background(SurfaceDark, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ChevronLeft,
                         contentDescription = stringResource(R.string.cd_previous_month),
-                        tint = Color.LightGray,
+                        tint = HeaderMuted,
                         modifier = Modifier.size(20.dp)
                     )
                 }
 
                 IconButton(
-                    onClick = onNextMonthClick,
+                    onClick = onNextPeriodClick,
                     modifier = Modifier
                         .size(36.dp)
-                        .background(DarkSurface, CircleShape)
+                        .background(SurfaceDark, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ChevronRight,
                         contentDescription = stringResource(R.string.cd_next_month),
-                        tint = Color.LightGray,
+                        tint = HeaderMuted,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -735,17 +773,19 @@ fun ViewModePill(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(if (isSelected) PrimaryPurple else DarkSurface)
+            .background(if (isSelected) colors.primary else SurfaceDark)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
         Text(
             text = label,
-            color = if (isSelected) Color.White else InactivePillText,
+            color = if (isSelected) colors.onPrimary else HeaderMuted,
             fontSize = 13.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
         )
@@ -757,6 +797,8 @@ fun CalendarDayCell(
     dayModel: CalendarDayModel,
     onDayClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(onClick = onDayClick)
@@ -766,13 +808,13 @@ fun CalendarDayCell(
             modifier = Modifier
                 .size(38.dp)
                 .background(
-                    color = if (dayModel.isSelected) PrimaryPurple else Color.Transparent,
+                    color = if (dayModel.isSelected) colors.primary else Color.Transparent,
                     shape = CircleShape
                 )
         ) {
             Text(
                 text = dayModel.dayNumber.toString(),
-                color = if (dayModel.isSelected) Color.White else SlateTitle,
+                color = if (dayModel.isSelected) colors.onPrimary else colors.onSurface,
                 fontSize = 15.sp,
                 fontWeight = if (dayModel.isSelected) FontWeight.Bold else FontWeight.Medium
             )
@@ -797,10 +839,12 @@ fun EventCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = CardShape,
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -837,14 +881,14 @@ fun EventCard(
                     Column {
                         Text(
                             text = event.title,
-                            color = SlateDark,
+                            color = colors.onSurface,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = event.subtitle,
-                            color = SlateMuted,
+                            color = colors.onSurfaceVariant,
                             fontSize = 12.sp
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -892,7 +936,7 @@ fun EventCard(
 @Preview(showBackground = true)
 @Composable
 fun CalendarScreenPreview() {
-    Project_M3Theme {
+    NexaTheme {
         CalendarRoute()
     }
 }
